@@ -81,7 +81,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.17 · versionCode 36 · 2026-12-09
+v3.18 · versionCode 37 · 2026-12-09
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
@@ -94,6 +94,9 @@ v3.17 · versionCode 36 · 2026-12-09
 - 首页 UI 重排：状态区精简（去掉冗长的环境提示），按钮统一为「主操作实心绿 + 次要灰」两级配色
 - 画路线页内置西田/南田路线新增「对齐操场」微调条（↑↓←→ 平移、放大/缩小、复位），对着卫星图把圈对准内道后保存，解决"西田出圈"
 - 微信定位全流程代码复核：配置写入→状态源→Xposed 替换 Location/TencentLocation→回执链路完整；微信打卡仍需 Xposed 框架加载模块（VMOS 自带 Xposed Installer）
+
+**v3.18 更新（修复经典 Xposed 作用域误导）**：
+- 修复激活向导第4步"挂模块"在 VMOS 经典 Xposed 下误提示"作用域勾上微信"——经典 Xposed 是全局注入，没有作用域选项。现在按框架类型自动区分：经典 Xposed 提示"无作用域、勾模块后重启虚拟机"；LSPosed/太极 才提示勾作用域+杀微信重开。
 
 ## 反馈
 

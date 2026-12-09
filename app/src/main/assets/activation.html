@@ -131,9 +131,21 @@ var STEPS = [
     done:function(s){ return !!s.a11y; }
   },
   {
-    lab:'挂模块', badge:'就差这一步', title:'勾选模块，然后重启微信',
-    todo:['点下面的按钮，打开已经装好的框架','进「模块」勾选「步道智跑」','作用域勾上「微信」','把微信彻底杀掉重开（不是退后台）'],
-    btn:'打开本机 Xposed 框架', act:'framework', hint:'重启微信后，回到本页下一步会自己变绿',
+    lab:'挂模块', badge:'就差这一步', title:'勾选模块，然后重启',
+    // 经典 Xposed（VMOS 内置）全局注入，没有"作用域"这一步；LSPosed/太极才需要勾作用域。
+    todo:function(s){
+      var arr = ['点下面的按钮，打开已经装好的框架','进「模块」勾选「步道智跑」'];
+      if (s.lsposed || s.taichi || s.xposedEdxposed) {
+        arr.push('再勾选「作用域 / 选择应用」，把「微信」打上勾');
+        arr.push('把微信彻底杀掉重开（不是退后台）');
+      } else {
+        arr.push('经典 Xposed 没有作用域选项，找不到是正常的，跳过这步');
+        arr.push('勾完模块后「重启」虚拟机（或手机），让框架加载模块');
+        arr.push('重启后再打开微信发一次位置');
+      }
+      return arr;
+    },
+    btn:'打开本机 Xposed 框架', act:'framework', hint:'经典 Xposed 重启后生效；LSPosed/太极杀掉微信重开即可。回本页下一步会自动变绿',
     done:function(s){ return !!s.hookOk; }
   },
   {
@@ -166,8 +178,9 @@ function render(){
   badge.textContent = allDone ? '✓ 已完成' : step.badge;
   badge.className = 'badge' + (allDone ? ' ok' : '');
   document.getElementById('title').textContent = step.title;
+  var todos = (typeof step.todo === 'function') ? step.todo(S) : step.todo;
   var ol = '';
-  for (var j=0;j<step.todo.length;j++) ol += '<li data-n="'+(j+1)+'">'+step.todo[j]+'</li>';
+  for (var j=0;j<todos.length;j++) ol += '<li data-n="'+(j+1)+'">'+todos[j]+'</li>';
   document.getElementById('todo').innerHTML = ol;
   var btn = document.getElementById('action');
   btn.textContent = step.btn;
