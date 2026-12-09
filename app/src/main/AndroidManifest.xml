@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.runpilot.app"
-    android:versionCode="32"
-    android:versionName="3.13">
+    android:versionCode="33"
+    android:versionName="3.14">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
 
@@ -54,7 +54,7 @@
 
         <!-- 声明为 Xposed 模块，供太极/应用转生等免 root 容器识别 -->
         <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="步道智跑 · 轨迹模拟 + 配速闭环校准 + 微信秒应极简定位 + 全机型路径适配 + 通用搜索法 + 崩溃安全模式 · 激活流程纠偏：Shizuku≠hook框架 + 明确 LSPosed 依赖 + 环境自检 + 框架未装不再空点（v3.13）" />
+        <meta-data android:name="xposeddescription" android:value="步道智跑 · 轨迹模拟 + 配速闭环校准 + 微信秒应极简定位 + 全机型路径适配 + 通用搜索法 + 崩溃安全模式 · 步道智跑 · 福师大本校步道乐跑 + 微信定位打卡配套 · 完善项目定位与功能描述（v3.14）" />
         <meta-data android:name="xposedminversion" android:value="82" />
 
         <activity

@@ -10,8 +10,8 @@ android {
         applicationId 'com.runpilot.app'
         minSdk 24
         targetSdk 35
-        versionCode 32
-        versionName '3.13'
+        versionCode 33
+        versionName '3.14'
 
         // build.sh 里 aapt2 link 时已经把这些写成 manifest 占位，Gradle 走标准 manifest
         resConfigs 'zh', 'en'

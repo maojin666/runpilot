@@ -560,11 +560,17 @@ public class MainActivity extends Activity {
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         heroText.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("无需 root · 在地图上画路线 · 配速控制");
+        subtitle.setText("福建师范大学步道乐跑 · 轨迹配速 + 微信定位打卡");
         subtitle.setTextColor(Color.parseColor("#D8F5E6"));
-        subtitle.setTextSize(12);
+        subtitle.setTextSize(11);
         subtitle.setPadding(0, dp(3), 0, 0);
         heroText.addView(subtitle);
+        TextView tagline = new TextView(this);
+        tagline.setText("以福师大本校路线为主 · 外校可自画路线 · 免 root（微信打卡需 Xposed 框架）");
+        tagline.setTextColor(Color.parseColor("#C6EED6"));
+        tagline.setTextSize(10);
+        tagline.setPadding(0, dp(2), 0, 0);
+        heroText.addView(tagline);
         hero.addView(heroText);
 
         android.widget.ImageView heroIcon = new android.widget.ImageView(this);
@@ -859,7 +865,7 @@ public class MainActivity extends Activity {
         // 微信「秒应」小程序定位打卡：静态定点，走 Xposed hook 微信进程
         LinearLayout wechatCard = card();
         TextView wechatTitle = new TextView(this);
-        wechatTitle.setText("微信秒应 · 定位打卡");
+        wechatTitle.setText("微信定位打卡（配套功能）");
         wechatTitle.setTextColor(Color.parseColor("#344054"));
         wechatTitle.setTextSize(15);
         wechatTitle.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -868,7 +874,7 @@ public class MainActivity extends Activity {
         wechatCard.addView(wechatTitle);
 
         TextView wechatDesc = new TextView(this);
-        wechatDesc.setText("选教学楼 → 启动，30 分钟自动失效。");
+        wechatDesc.setText("选教学楼 → 启动，30 分钟自动失效。需 Xposed 框架（LSPosed / 太极 / VMOS 自带 Xposed）把模块挂进微信才生效；Shizuku 只做授权，不能改微信定位。");
         wechatDesc.setTextColor(Color.parseColor("#667085"));
         wechatDesc.setTextSize(12);
         wechatDesc.setLineSpacing(dp(2), 1f);
