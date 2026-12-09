@@ -3,235 +3,193 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>微信定位 · 一键激活 · 步道智跑</title>
+<title>微信定位 · 激活向导</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-         background: #F7F8FA; color: #101828; padding: 16px 16px 40px; line-height: 1.6; }
-  .hero { background: linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
-          border-radius:16px; padding:18px; margin-bottom:14px; }
-  .hero h1 { font-size:19px; font-weight:700; margin-bottom:5px; }
-  .hero p { font-size:12.5px; opacity:.95; }
+         background: #F5F7FA; color: #101828; padding: 0 0 40px; line-height: 1.6; }
 
-  .main { background:#fff; border:1px solid #EAECF0; border-radius:16px;
-          padding:18px; margin-bottom:14px; box-shadow:0 3px 12px rgba(16,24,40,.06); }
-  .main .tag { font-size:12px; color:#B54708; background:#FFF4E5;
-               display:inline-block; padding:3px 10px; border-radius:20px; font-weight:700; }
-  .main .tag.ok { color:#067647; background:#ECFDF3; }
-  .main h2 { font-size:18px; font-weight:800; margin:12px 0 6px; line-height:1.45; }
-  .main p { font-size:13px; color:#475467; margin-bottom:14px; }
-  .bigbtn { display:block; width:100%; padding:17px; border:none; border-radius:14px;
-         font-size:17px; font-weight:800; cursor:pointer;
-         background:linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
-         box-shadow:0 5px 16px rgba(18,183,106,.3); }
-  .bigbtn:active { transform:scale(.985); }
-  .bigbtn.gray { background:#98A2B3; box-shadow:none; }
+  .header { background: linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
+            padding:22px 20px 20px; }
+  .header h1 { font-size:20px; font-weight:800; }
+  .header p { font-size:13px; opacity:.95; margin-top:3px; }
 
-  details { background:#fff; border:1px solid #EAECF0; border-radius:14px;
-            padding:0 16px; margin-bottom:12px; }
+  /* 进度条：5 步一条线，完成打勾、当前高亮、未到灰色 */
+  .progress { display:flex; align-items:flex-start; justify-content:space-between;
+              padding:18px 14px 6px; }
+  .pnode { flex:1; text-align:center; position:relative; }
+  .pnode .dot { width:28px; height:28px; border-radius:50%; margin:0 auto 5px;
+                display:flex; align-items:center; justify-content:center;
+                font-size:13px; font-weight:800; color:#98A2B3;
+                background:#EAECF0; position:relative; z-index:2; }
+  .pnode .lab { font-size:11px; color:#98A2B3; }
+  .pnode.done .dot { background:#12B76A; color:#fff; }
+  .pnode.done .lab { color:#067647; }
+  .pnode.cur .dot { background:#12B76A; color:#fff; box-shadow:0 0 0 5px #DCFCE7; }
+  .pnode.cur .lab { color:#067647; font-weight:800; }
+  .pnode:after { content:''; position:absolute; top:14px; left:50%; width:100%;
+                 height:2px; background:#EAECF0; z-index:1; }
+  .pnode:last-child:after { display:none; }
+  .pnode.done:after { background:#12B76A; }
+
+  /* 当前任务：唯一需要看和点的卡片 */
+  .task { background:#fff; margin:14px 16px; border-radius:18px; padding:22px 20px;
+          box-shadow:0 6px 20px rgba(16,24,40,.08); }
+  .task .badge { display:inline-block; font-size:12px; font-weight:800; color:#B54708;
+                 background:#FFF4E5; padding:4px 12px; border-radius:20px; }
+  .task .badge.ok { color:#067647; background:#ECFDF3; }
+  .task h2 { font-size:21px; font-weight:800; line-height:1.4; margin:14px 0 16px; }
+  .todo { list-style:none; margin-bottom:20px; }
+  .todo li { position:relative; padding:8px 0 8px 30px; font-size:14px; color:#344054;
+             border-bottom:1px dashed #EAECF0; }
+  .todo li:last-child { border-bottom:none; }
+  .todo li:before { content:attr(data-n); position:absolute; left:0; top:8px;
+                    width:21px; height:21px; border-radius:50%; background:#ECFDF3;
+                    color:#067647; font-size:12px; font-weight:800;
+                    text-align:center; line-height:21px; }
+  .action { display:block; width:100%; padding:18px; border:none; border-radius:14px;
+            font-size:18px; font-weight:800; cursor:pointer; color:#fff;
+            background:linear-gradient(135deg,#12B76A,#0E9F5E);
+            box-shadow:0 5px 16px rgba(18,183,106,.3); }
+  .action:active { transform:scale(.985); }
+  .hint { font-size:12px; color:#98A2B3; text-align:center; margin-top:10px; }
+
+  details { background:#fff; margin:0 16px 12px; border:1px solid #EAECF0;
+            border-radius:14px; padding:0 16px; }
   details summary { font-size:14px; font-weight:700; padding:14px 0; cursor:pointer;
-                    list-style:none; display:flex; align-items:center; justify-content:space-between; }
+                    list-style:none; display:flex; justify-content:space-between; align-items:center; }
   details summary::-webkit-details-marker { display:none; }
   details summary:after { content:'▾'; color:#98A2B3; }
   details[open] summary:after { content:'▴'; }
   .dbody { padding-bottom:14px; }
-
-  .row { display:flex; align-items:center; justify-content:space-between;
-         padding:8px 0; border-bottom:1px solid #F2F4F7; font-size:13px; }
-  .row:last-child { border-bottom:none; }
-  .row .lbl { color:#344054; }
-  .badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; white-space:nowrap; }
-  .ok { background:#ECFDF3; color:#067647; }
-  .no { background:#FEF3F2; color:#B42318; }
-
-  .step { display:flex; gap:11px; padding:9px 0; border-bottom:1px dashed #EAECF0; }
-  .step:last-child { border-bottom:none; }
-  .num { flex:none; width:24px; height:24px; border-radius:50%; background:#12B76A;
-         color:#fff; font-size:13px; font-weight:700; text-align:center; line-height:24px; }
-  .step .txt { font-size:13px; color:#475467; }
-  .step .txt b { color:#101828; }
-
-  .note { background:#FFFAEB; border:1px solid #FEDF89; color:#7A5A00;
-          border-radius:10px; padding:11px 13px; font-size:12px; margin-top:10px; }
-  .note-blue { background:#EFF8FF; border:1px solid #B2DDFF; color:#175CD3; }
-  input { width:100%; padding:11px; border:1px solid #D0D5DD; border-radius:9px; font-size:14px; }
-  .btn { display:block; width:100%; padding:11px; border:none; border-radius:10px;
-         font-size:13.5px; font-weight:600; margin-top:9px; cursor:pointer; }
+  .btn { display:block; width:100%; padding:12px; border:none; border-radius:10px;
+         font-size:14px; font-weight:600; margin-top:9px; cursor:pointer; }
   .btn-line { background:#fff; color:#344054; border:1px solid #D0D5DD; }
-  .btn-dark { background:#101828; color:#fff; }
-  .shield { background:linear-gradient(135deg,#ECFDF3,#F0FDF6); border:1px solid #ABEFC6;
-            border-radius:12px; padding:12px 14px; margin-bottom:12px; }
-  .shield h3 { font-size:13.5px; color:#067647; font-weight:700; }
-  .shield li { font-size:12px; color:#475467; padding:3px 0 3px 18px; position:relative; list-style:none; }
-  .shield li:before { content:'✓'; position:absolute; left:0; color:#12B76A; font-weight:700; }
+  input { width:100%; padding:11px; border:1px solid #D0D5DD; border-radius:9px; font-size:14px; }
   pre { margin-top:8px; background:#F9FAFB; border:1px solid #EAECF0; border-radius:8px;
         padding:9px; font-size:11px; line-height:1.5; color:#475467;
-        white-space:pre-wrap; word-break:break-all; max-height:220px; overflow:auto;
+        white-space:pre-wrap; word-break:break-all; max-height:200px; overflow:auto;
         font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .mini { font-size:11.5px; color:#98A2B3; }
 </style>
 </head>
 <body>
 
-<div class="hero">
-  <h1>微信定位 · 一键激活</h1>
-  <p>Shizuku 只是授权工具，<b>真正改微信定位必须靠 Xposed 框架</b>。这页只告诉你现在该点哪一个按钮。</p>
+<div class="header">
+  <h1>微信定位 · 激活向导</h1>
+  <p>跟着做就行，一次只要做一步</p>
 </div>
 
-<!-- 唯一需要你操作的地方：一步 + 一个按钮 -->
-<div class="main">
-  <span class="tag" id="stepTag">检测中</span>
-  <h2 id="mainTitle">正在检测环境…</h2>
-  <p id="mainDesc">稍等 1 秒</p>
-  <button class="bigbtn" id="mainBtn" onclick="doMain()">检测中…</button>
-</div>
+<div class="progress" id="progress"></div>
 
-<div class="shield">
-  <h3>🛡 防风控已内置（不用管）</h3>
-  <ul>
-    <li>真实位置平滑移动到教学楼，杜绝瞬移</li>
-    <li>到达后坐标自然漂移，避免固定点</li>
-    <li>速度/精度/海拔/卫星数模拟真实 GPS</li>
-    <li>清除 isFromMockProvider 等模拟标记</li>
-    <li>隐藏 Xposed/root/容器痕迹，防止判"外挂插件"</li>
-  </ul>
+<div class="task">
+  <span class="badge" id="badge">检测中</span>
+  <h2 id="title">正在检测环境…</h2>
+  <ol class="todo" id="todo"></ol>
+  <button class="action" id="action" onclick="doAction()">检测中…</button>
+  <div class="hint" id="hint">稍等一秒</div>
 </div>
 
 <details>
-  <summary>跟着点：4 步清单（第一次用展开看）</summary>
+  <summary>卡住了？点这里让助手帮你点</summary>
   <div class="dbody">
-    <div class="step"><div class="num">1</div><div class="txt">
-      <b>打开本机框架</b>：点上面的大按钮。VMOS 里就是桌面那个「Xposed Installer」；真机是 LSPosed/太极。
-      没装框架才会需要去装——这一步 App 替不了（Android 进程隔离）。
-    </div></div>
-    <div class="step"><div class="num">2</div><div class="txt">
-      <b>勾选模块</b>：框架里进「模块」→ 勾上「步道智跑」→ 作用域勾上<b>微信</b>（改微信定位）和<b>步道乐跑</b>。
-    </div></div>
-    <div class="step"><div class="num">3</div><div class="txt">
-      <b>重启微信</b>：把微信彻底杀掉重开（不是退到后台）。重启后模块才真正挂进微信进程。
-    </div></div>
-    <div class="step"><div class="num">4</div><div class="txt">
-      <b>回本页确认</b>：第⑤项「本模块已挂到微信」变绿就成功了，然后回首页选教学楼 → 启动微信定位。
-    </div></div>
-    <div class="note note-blue">
-      无障碍助手负责在框架界面帮你自动点按钮。如果它没动，用下面的「卡住了？输入屏幕文字 → 帮我点」。
-    </div>
     <button class="btn btn-line" onclick="Guide.openA11ySettings()">开启无障碍服务</button>
     <div style="display:flex;gap:8px;margin-top:9px">
-      <input id="clickWord" placeholder="卡住了？输入屏幕上的文字，如：模块">
+      <input id="clickWord" placeholder="输入屏幕上的文字，如：模块">
       <button class="btn btn-line" style="width:auto;margin:0;padding:11px 12px" onclick="Guide.clickText(document.getElementById('clickWord').value)">帮我点</button>
     </div>
     <button class="btn btn-line" onclick="Guide.stopAuto()">停止自动点击</button>
-    <div id="autoLog" style="margin-top:9px;background:#F9FAFB;border-radius:8px;padding:9px;font-size:11px;color:#475467;white-space:pre-wrap;max-height:90px;overflow:auto">暂无日志</div>
+    <div id="autoLog" class="mini" style="margin-top:9px;background:#F9FAFB;border-radius:8px;padding:9px;white-space:pre-wrap;max-height:90px;overflow:auto">暂无日志</div>
   </div>
 </details>
 
 <details>
-  <summary>环境自检（7 项实时状态）</summary>
-  <div class="dbody">
-    <div class="row"><span class="lbl">① Shizuku 授权层</span><span class="badge" id="b-shizuku">检测中</span></div>
-    <div class="row"><span class="lbl">② Xposed 框架（hook 微信必需）</span><span class="badge" id="b-lsposed">检测中</span></div>
-    <div class="row"><span class="lbl">③ 无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
-    <div class="row"><span class="lbl">④ 微信</span><span class="badge" id="b-wechat">检测中</span></div>
-    <div class="row"><span class="lbl">⑤ 本模块已挂到微信</span><span class="badge" id="b-hook">检测中</span></div>
-    <div class="row"><span class="lbl">步道乐跑</span><span class="badge" id="b-lepao">检测中</span></div>
-    <div class="row"><span class="lbl">乐跑模块已挂载</span><span class="badge" id="b-lepaohook">检测中</span></div>
-    <div class="note" id="nextStep" style="margin-top:10px">检测中…</div>
-  </div>
-</details>
-
-<details>
-  <summary>诊断信息（出问题截图发我 QQ ***REDACTED***）</summary>
-  <div class="dbody">
-    <pre id="diag">加载中…</pre>
-  </div>
+  <summary>诊断信息（出问题截图发 QQ ***REDACTED***）</summary>
+  <div class="dbody"><pre id="diag">加载中…</pre></div>
 </details>
 
 <script>
 var S = {};
-function badge(id, on, yes, no) {
-  var el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = on ? (yes||'已就绪') : (no||'未就绪');
-  el.className = 'badge ' + (on ? 'ok' : 'no');
-}
-function frameworkOn(s) {
-  return !!(s.lsposed || s.taichi || s.appspace || s.xposedClassic);
-}
-// 计算"现在只需做这一件事"，主按钮直接执行它
-function render() {
-  try { S = JSON.parse(Guide.getStatus()); } catch(e) { S = {}; }
-  var fw = frameworkOn(S);
-  badge('b-shizuku', !!S.shizuku, '已安装', '未安装');
-  badge('b-lsposed', fw, '已安装', '未安装');
-  badge('b-a11y', !!S.a11y, '已开启', '未开启');
-  badge('b-wechat', !!S.wechat, '已安装', '未安装');
-  badge('b-hook', !!S.hookOk, '已挂载', '未挂载');
-  badge('b-lepao', !!S.lepao, '已安装', '未安装');
-  badge('b-lepaohook', !!S.lepaoHookOk, '已挂载', '未挂载');
-
-  var tag = document.getElementById('stepTag');
-  var title = document.getElementById('mainTitle');
-  var desc = document.getElementById('mainDesc');
-  var btn = document.getElementById('mainBtn');
-  btn.className = 'bigbtn';
-
-  if (!S.wechat) {
-    tag.textContent = '第 1 步'; tag.className = 'tag';
-    title.textContent = '先装微信';
-    desc.textContent = '微信都没装，改定位无从谈起。装好微信再回来这页。';
-    btn.textContent = '去应用市场装微信';
-    btn._act = 'wechat';
-  } else if (!S.a11y) {
-    tag.textContent = '第 1 步'; tag.className = 'tag';
-    title.textContent = '先开无障碍（一次就好）';
-    desc.textContent = '助手靠它在框架界面帮你点按钮。点下面按钮，在列表里打开「步道智跑·全自动助手」。';
-    btn.textContent = '开启无障碍服务';
-    btn._act = 'a11y';
-  } else if (!fw) {
-    tag.textContent = '第 2 步'; tag.className = 'tag';
-    title.textContent = '还没装 hook 框架';
-    desc.textContent = '这是唯一必须装的东西：真机需 root 装 LSPosed/太极；VMOS 里用自带 Xposed Installer。Shizuku 代替不了它。';
-    btn.textContent = '查看怎么装框架';
-    btn._act = 'noframework';
-  } else if (!S.hookOk) {
-    tag.textContent = '就差这一步'; tag.className = 'tag';
-    title.textContent = '打开框架，勾选模块并重启微信';
-    desc.textContent = '点按钮直接打开本机框架 → 模块里勾「步道智跑」→ 作用域勾微信 → 彻底重启微信。回来第⑤项变绿就成功。';
-    btn.textContent = '打开本机 Xposed 框架';
-    btn._act = 'framework';
-  } else {
-    tag.textContent = '已就绪'; tag.className = 'tag ok';
-    title.textContent = '✓ 模块已挂到微信，可以打卡了';
-    desc.textContent = '环境齐全。回首页选教学楼 → 启动微信定位即可。';
-    btn.textContent = '回首页开始打卡';
-    btn._act = 'home';
+// 5 步向导：每一步 = 一个显示 + 一个动作 + 一个完成条件
+var STEPS = [
+  {
+    lab:'微信', badge:'第 1 步', title:'先装微信',
+    todo:['在应用市场搜索「微信」并安装','装好后回到这个页面继续'],
+    btn:'去装微信', act:'wechat', hint:'没有微信就没法改它的定位',
+    done:function(s){ return !!s.wechat; }
+  },
+  {
+    lab:'框架', badge:'第 2 步', title:'装一个 hook 框架',
+    todo:['VMOS：打开桌面上的「Xposed Installer」安装框架','真机：需 root 后装 LSPosed 或太极','注意：授权工具代替不了 hook 框架'],
+    btn:'看怎么装框架', act:'noframework', hint:'这是唯一必须装的东西，Android 系统限制，App 替不了',
+    done:function(s){ return !!(s.lsposed||s.taichi||s.appspace||s.xposedClassic); }
+  },
+  {
+    lab:'无障碍', badge:'第 3 步', title:'开启无障碍服务',
+    todo:['点下面的按钮','在列表里找到「步道智跑 · 全自动助手」','把开关打开（只需开一次）'],
+    btn:'开启无障碍服务', act:'a11y', hint:'助手靠它在框架界面帮你点按钮',
+    done:function(s){ return !!s.a11y; }
+  },
+  {
+    lab:'挂模块', badge:'就差这一步', title:'勾选模块，然后重启微信',
+    todo:['点下面的按钮，打开已经装好的框架','进「模块」勾选「步道智跑」','作用域勾上「微信」','把微信彻底杀掉重开（不是退后台）'],
+    btn:'打开本机 Xposed 框架', act:'framework', hint:'重启微信后，回到本页下一步会自己变绿',
+    done:function(s){ return !!s.hookOk; }
+  },
+  {
+    lab:'完成', badge:'全部就绪', title:'✓ 可以开始打卡了',
+    todo:['回首页选教学楼','启动微信定位','在微信里发位置即可'],
+    btn:'回首页开始打卡', act:'home', hint:'环境已全部就绪',
+    done:function(){ return false; }
   }
+];
 
-  var ns = document.getElementById('nextStep');
-  if (ns) {
-    if (!fw) ns.innerHTML = '<b>卡在框架</b>：没检测到 LSPosed / 太极 / 经典 Xposed。Shizuku 不能 hook 微信，必须先装一个 hook 框架。';
-    else if (!S.hookOk) ns.innerHTML = '<b>卡在挂载</b>：框架已装，但模块还没挂进微信。打开框架勾模块 + 微信作用域，重启微信。';
-    else ns.innerHTML = '✓ 环境齐全，模块已挂到微信。回首页选教学楼启动微信定位即可。';
+function currentIndex(s){
+  for (var i=0;i<STEPS.length;i++){ if(!STEPS[i].done(s)) return i; }
+  return STEPS.length-1;
+}
+function render(){
+  try { S = JSON.parse(Guide.getStatus()); } catch(e){ S = {}; }
+  var idx = currentIndex(S), step = STEPS[idx], allDone = idx===STEPS.length-1 && S.hookOk;
+
+  // 进度条
+  var ph = '';
+  for (var i=0;i<STEPS.length;i++){
+    var cls = i<idx ? 'done' : (i===idx ? 'cur' : '');
+    var mark = i<idx ? '✓' : (i+1);
+    ph += '<div class="pnode '+cls+'"><div class="dot">'+mark+'</div><div class="lab">'+STEPS[i].lab+'</div></div>';
   }
-  try { document.getElementById('autoLog').textContent = Guide.getAutoLog() || '暂无日志'; } catch(e) {}
+  document.getElementById('progress').innerHTML = ph;
+
+  // 当前任务
+  var badge = document.getElementById('badge');
+  badge.textContent = allDone ? '✓ 已完成' : step.badge;
+  badge.className = 'badge' + (allDone ? ' ok' : '');
+  document.getElementById('title').textContent = step.title;
+  var ol = '';
+  for (var j=0;j<step.todo.length;j++) ol += '<li data-n="'+(j+1)+'">'+step.todo[j]+'</li>';
+  document.getElementById('todo').innerHTML = ol;
+  var btn = document.getElementById('action');
+  btn.textContent = step.btn;
+  btn._act = step.act;
+  document.getElementById('hint').textContent = step.hint;
+
+  try { document.getElementById('autoLog').textContent = Guide.getAutoLog() || '暂无日志'; } catch(e){}
   try {
-    var r = JSON.parse(Guide.getReceipts()), txt = '';
-    if (r.lepaoDiag) txt += '【乐跑诊断】\n' + r.lepaoDiag + '\n';
-    if (r.lepao) txt += '【乐跑回执】' + r.lepao + '\n';
-    if (r.wechat) txt += '【微信回执】' + r.wechat + '\n';
-    document.getElementById('diag').textContent = txt || '暂无。先在微信里定位打卡一次，再回本页。';
-  } catch(e) {}
+    var r = JSON.parse(Guide.getReceipts()), t='';
+    if (r.lepaoDiag) t += '【乐跑诊断】\n'+r.lepaoDiag+'\n';
+    if (r.lepao) t += '【乐跑回执】'+r.lepao+'\n';
+    if (r.wechat) t += '【微信回执】'+r.wechat+'\n';
+    document.getElementById('diag').textContent = t || '暂无。先在微信里定位打卡一次，再回本页。';
+  } catch(e){}
 }
-function doMain() {
-  var btn = document.getElementById('mainBtn');
-  var act = btn._act;
-  if (act === 'a11y') Guide.openA11ySettings();
-  else if (act === 'framework') Guide.openFramework();
-  else if (act === 'home') Guide.backHome();
-  else if (act === 'wechat') Guide.openUrl('coolapk');
-  else if (act === 'noframework') {
-    Guide.toast('真机：root 后装 LSPosed 或太极。VMOS：桌面打开「Xposed Installer」装框架。');
-  }
+function doAction(){
+  var act = document.getElementById('action')._act;
+  if (act==='a11y') Guide.openA11ySettings();
+  else if (act==='framework') Guide.openFramework();
+  else if (act==='home') Guide.backHome();
+  else if (act==='wechat') Guide.openUrl('coolapk');
+  else if (act==='noframework') Guide.toast('VMOS：打开桌面「Xposed Installer」装框架。真机：root 后装 LSPosed 或太极。');
 }
 render();
 setInterval(render, 2500);

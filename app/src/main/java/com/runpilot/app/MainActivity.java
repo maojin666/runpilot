@@ -874,7 +874,7 @@ public class MainActivity extends Activity {
         wechatCard.addView(wechatTitle);
 
         TextView wechatDesc = new TextView(this);
-        wechatDesc.setText("选教学楼 → 启动，30 分钟自动失效。需 Xposed 框架（LSPosed / 太极 / VMOS 自带 Xposed）把模块挂进微信才生效；Shizuku 只做授权，不能改微信定位。");
+        wechatDesc.setText("选教学楼 → 启动，30 分钟自动失效。需 Xposed 框架（LSPosed / 太极 / VMOS 自带 Xposed）把模块挂进微信才生效。点下方按钮看激活向导。");
         wechatDesc.setTextColor(Color.parseColor("#667085"));
         wechatDesc.setTextSize(12);
         wechatDesc.setLineSpacing(dp(2), 1f);
