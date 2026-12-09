@@ -1,0 +1,10 @@
+// Xposed API 编译期桩：纯 Java，无 Android 依赖。
+// 只作为 app 的 compileOnly 依赖，绝不会被打进 DEX —— 运行时由 LSPosed/太极容器提供真正实现。
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}

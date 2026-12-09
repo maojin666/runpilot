@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#EAECF0;}
+  #map{position:absolute;inset:0;}
+  #drawLayer{position:absolute;inset:0;z-index:500;pointer-events:none;touch-action:none;}
+  body.mode-draw #drawLayer{pointer-events:auto;cursor:crosshair;}
+  body.mode-pin #map{cursor:crosshair;}
+
+  #panel{position:absolute;top:8px;left:8px;right:8px;z-index:1000;}
+  #toolbar{display:flex;flex-wrap:wrap;gap:6px;}
+  #toolbar button{
+    border:1px solid #E4E7EC;border-radius:10px;padding:9px 11px;font-size:13px;font-weight:600;
+    background:#fff;color:#344054;box-shadow:0 2px 9px rgba(16,24,40,.14);white-space:nowrap;
+  }
+  #toolbar button.on{background:#0E9F5E;color:#fff;border-color:#0E9F5E;}
+  #toolbar button.primary{background:#12B76A;color:#fff;border-color:#12B76A;}
+  #toolbar button.danger{color:#F04438;}
+  #quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  #quick button{
+    border:1px solid #A6F4C5;border-radius:10px;padding:8px 11px;font-size:13px;font-weight:700;
+    background:#ECFDF3;color:#067647;box-shadow:0 2px 9px rgba(16,24,40,.12);white-space:nowrap;
+  }
+  #quick button.preset.on{background:#12B76A;color:#fff;border-color:#12B76A;}
+  #quick button.help{background:#fff;color:#475467;border-color:#E4E7EC;font-weight:600;}
+
+  #readout{
+    margin-top:6px;background:rgba(255,255,255,.95);border:1px solid #E4E7EC;border-radius:11px;
+    padding:8px 10px;font-size:11.5px;color:#475467;line-height:1.65;box-shadow:0 2px 9px rgba(16,24,40,.10);
+    max-width:340px;
+  }
+  #readout b{color:#101828;}
+  #readout .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;}
+  .ok{background:#12B76A}.bad{background:#F04438}.warn{background:#FDB022}
+  #readout .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;}
+
+  #hint{
+    position:absolute;left:8px;right:8px;bottom:10px;z-index:1000;
+    background:rgba(255,255,255,.96);border:1px solid #E4E7EC;border-radius:11px;padding:10px 12px;
+    font-size:12px;color:#475467;box-shadow:0 2px 10px rgba(16,24,40,.12);line-height:1.6;
+  }
+  #hint b{color:#101828;}
+  .leaflet-control-attribution{font-size:9px!important;}
+  .leaflet-control-scale-line{font-size:10px!important;background:rgba(255,255,255,.85)!important;}
+  .leaflet-bar a{font-size:17px!important;width:32px!important;height:32px!important;line-height:30px!important;}
+  .my-pin{background:#fff;border:3px solid #12B76A;border-radius:50%;box-shadow:0 0 0 4px rgba(18,183,106,.22);}
+  .preset.capture{background:#12B76A;color:#fff;border-color:#12B76A;font-weight:700;}
+  .preset.capture.recording{background:#F04438;border-color:#F04438;animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="drawLayer"></div>
+
+<div id="panel">
+  <div id="toolbar">
+    <button id="btnDraw">画曲线</button>
+    <button id="btnPin">精准加点</button>
+    <button id="btnUndo">撤销一笔</button>
+    <button id="btnClear" class="danger">清空</button>
+    <button id="btnBase">卫星图</button>
+    <button id="btnHere">定位当前</button>
+    <button id="btnDone" class="primary">保存路线</button>
+  </div>
+  <div id="quick">
+    <button id="btnCapture" class="preset capture">⏺ 实地采集一圈</button>
+    <button id="btnXitian" class="preset">📍 西田内道</button>
+    <button id="btnNantian" class="preset">📍 南田内道</button>
+    <button id="btnPresetHelp" class="preset help">? 内道说明</button>
+  </div>
+  <div id="readout">正在获取定位…</div>
+</div>
+
+<div id="hint">两种画法：<b>画曲线</b> 用手指连续划；<b>精准加点</b> 先双指放大到操场，再逐个点控制点。也可直接用上方<b>西田 / 南田内道</b>内置标准路线。</div>
+
+<script src="leaflet.js"></script>
+<script>
+(function(){
+  var PI = Math.PI, A = 6378245.0, EE = 0.00669342162296594323;
+
+  function outOfChina(lng, lat){
+    return lng < 73.66 || lng > 135.05 || lat < 3.86 || lat > 53.55;
+  }
+  function transformLat(x, y){
+    var ret = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+    ret += (20*Math.sin(6*x*PI) + 20*Math.sin(2*x*PI)) * 2/3;
+    ret += (20*Math.sin(y*PI) + 40*Math.sin(y/3*PI)) * 2/3;
+    ret += (160*Math.sin(y/12*PI) + 320*Math.sin(y*PI/30)) * 2/3;
+    return ret;
+  }
+  function transformLng(x, y){
+    var ret = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+    ret += (20*Math.sin(6*x*PI) + 20*Math.sin(2*x*PI)) * 2/3;
+    ret += (20*Math.sin(x*PI) + 40*Math.sin(x/3*PI)) * 2/3;
+    ret += (150*Math.sin(x/12*PI) + 300*Math.sin(x/30*PI)) * 2/3;
+    return ret;
+  }
+  function wgs84ToGcj02(lat, lng){
+    if(outOfChina(lng, lat)) return [lat, lng];
+    var dlat = transformLat(lng-105, lat-35);
+    var dlng = transformLng(lng-105, lat-35);
+    var radlat = lat/180*PI, magic = Math.sin(radlat);
+    magic = 1 - EE*magic*magic;
+    var sqrtmagic = Math.sqrt(magic);
+    dlat = dlat*180 / ((A*(1-EE))/(magic*sqrtmagic)*PI);
+    dlng = dlng*180 / (A/sqrtmagic*Math.cos(radlat)*PI);
+    return [lat+dlat, lng+dlng];
+  }
+  function gcj02ToWgs84(lat, lng){
+    if(outOfChina(lng, lat)) return [lat, lng];
+    var wlat = lat, wlng = lng;
+    for(var i=0;i<5;i++){
+      var g = wgs84ToGcj02(wlat, wlng);
+      wlat += lat - g[0];
+      wlng += lng - g[1];
+    }
+    return [wlat, wlng];
+  }
+  function distM(a, b){
+    var r = 6371000, rad = PI/180;
+    var dLat = (b[0]-a[0])*rad, dLng = (b[1]-a[1])*rad;
+    var la1 = a[0]*rad, la2 = b[0]*rad;
+    var h = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    return 2*r*Math.asin(Math.sqrt(h));
+  }
+  function fmt(n, d){ return Number(n).toFixed(d); }
+
+  var bridge = window.RunPilot || null;
+  var center = {lat: 26.05080, lng: 119.20010};
+  if(bridge){
+    try{
+      var c = JSON.parse(bridge.getCenter());
+      if(c && isFinite(c.lat) && isFinite(c.lng)) center = c;
+    }catch(e){}
+  }
+
+  var map = L.map('map', {
+    zoomControl:false, preferCanvas:true, zoomSnap:0.25, zoomDelta:0.5, maxZoom:20
+  }).setView([center.lat, center.lng], 19);
+
+  var roadLayer = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
+    subdomains:['1','2','3','4'], minZoom:3, maxZoom:20, maxNativeZoom:19, attribution:'高德地图'
+  }).addTo(map);
+  var satLayer = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+    subdomains:['1','2','3','4'], minZoom:3, maxZoom:20, maxNativeZoom:19, attribution:'高德影像'
+  });
+  var annoLayer = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+    subdomains:['1','2','3','4'], minZoom:3, maxZoom:20, maxNativeZoom:19, opacity:.75
+  });
+  var satellite = false;
+
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  L.control.scale({position:'bottomleft', imperial:false, maxWidth:150}).addTo(map);
+
+  var points = [];        // 地图坐标 GCJ-02，[lat, lng]
+  var strokeStarts = [];  // 每一笔在 points 中的起始下标
+  var mode = 'none';      // 'draw' | 'pin' | 'none'
+
+  var poly = L.polyline([], {color:'#12B76A', weight:5, opacity:.95, lineJoin:'round'}).addTo(map);
+  var dots = L.layerGroup().addTo(map);
+  var startIcon = L.circleMarker([0,0], {radius:7, color:'#fff', weight:3, fillColor:'#12B76A', fillOpacity:1});
+  var endIcon = L.circleMarker([0,0], {radius:6, color:'#fff', weight:3, fillColor:'#F04438', fillOpacity:1});
+  var gpsDot = L.marker([0,0], {icon:L.divIcon({className:'my-pin', iconSize:[16,16], iconAnchor:[8,8]}), interactive:false});
+  var gpsCircle = L.circle([0,0], {radius:1, color:'#1570EF', weight:1.5, fillColor:'#1570EF', fillOpacity:.12, interactive:false});
+  var gpsReady = false;
+  var gpsInfo = null;
+
+  if(bridge){
+    try{
+      var old = JSON.parse(bridge.getExistingRoute());
+      if(old && old.length > 1){
+        points = old.map(function(p){ return [p.lat, p.lng]; });
+        strokeStarts = [0];
+        poly.setLatLngs(points);
+        map.fitBounds(poly.getBounds(), {padding:[70,70], maxZoom:19});
+      }
+    }catch(e){}
+  }
+
+  function routeLength(){
+    var d = 0;
+    for(var i=1;i<points.length;i++) d += distM(points[i-1], points[i]);
+    return d;
+  }
+
+  function updateReadout(){
+    var c = map.getCenter();
+    var w = gcj02ToWgs84(c.lat, c.lng);
+    var gps = '等待定位';
+    if(gpsReady && gpsInfo){
+      var g = gpsInfo;
+      gps = '<span class="dot ' + (g.mock ? 'warn' : 'ok') + '"></span>' +
+        (g.mock ? '模拟位置(请暂取消)' : '实时 GPS') +
+        ' · 精度 ±' + fmt(g.acc, 1) + ' m' +
+        (g.sats ? ' · 卫星 ' + g.sats : '');
+    }
+    document.getElementById('readout').innerHTML =
+      '<div>' + gps + '</div>' +
+      '<div>中心 <span class="mono">' + fmt(c.lat,6) + ',' + fmt(c.lng,6) + '</span>（地图 / 高德）</div>' +
+      '<div>对应 <span class="mono">' + fmt(w[0],6) + ',' + fmt(w[1],6) + '</span>（注入 / WGS84） · 缩放 <b>' + fmt(map.getZoom(),2) + '</b></div>';
+  }
+
+  function update(){
+    poly.setLatLngs(points);
+    if(points.length){
+      startIcon.setLatLng(points[0]).addTo(map);
+      endIcon.setLatLng(points[points.length-1]).addTo(map);
+    }else{
+      map.removeLayer(startIcon); map.removeLayer(endIcon);
+    }
+    dots.clearLayers();
+    if(mode === 'pin' || points.length <= 150){
+      for(var i=0;i<points.length;i++){
+        L.circleMarker(points[i], {radius:2.5, color:'#fff', weight:1, fillColor:'#0E9F5E', fillOpacity:.9, interactive:false}).addTo(dots);
+      }
+    }
+    var msg = '已画 <b>' + points.length + '</b> 个点';
+    if(points.length > 1) msg += ' · 约 <b>' + fmt(routeLength(),1) + '</b> 米';
+    if(mode === 'draw') msg += '<br>正在连续画线：手指移动即采样，松开结束一笔。';
+    else if(mode === 'pin') msg += '<br>精准加点：每点一次地图放一个控制点，可放大后再点。';
+    else msg += '<br>点「画曲线」连续划，或「精准加点」逐点放置。';
+    document.getElementById('hint').innerHTML = msg;
+    updateReadout();
+  }
+
+  function valid(p){
+    return p && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+  }
+
+  function toLatLng(e){
+    var rect = map.getContainer().getBoundingClientRect();
+    var p = map.containerPointToLatLng([e.clientX-rect.left, e.clientY-rect.top]);
+    if(!valid([p.lat, p.lng])) return null;
+    return [p.lat, p.lng];
+  }
+
+  function setMode(next){
+    mode = (mode === next) ? 'none' : next;
+    document.body.classList.toggle('mode-draw', mode === 'draw');
+    document.body.classList.toggle('mode-pin', mode === 'pin');
+    document.getElementById('btnDraw').classList.toggle('on', mode === 'draw');
+    document.getElementById('btnPin').classList.toggle('on', mode === 'pin');
+    document.getElementById('btnDraw').textContent = mode === 'draw' ? '停止画线' : '画曲线';
+    document.getElementById('btnPin').textContent = mode === 'pin' ? '停止加点' : '精准加点';
+    update();
+  }
+
+  var layer = document.getElementById('drawLayer');
+  layer.addEventListener('pointerdown', function(e){
+    if(mode !== 'draw') return;
+    e.preventDefault();
+    var p = toLatLng(e);
+    if(!p) return;
+    strokeStarts.push(points.length);
+    points.push(p);
+    update();
+    try{ layer.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  layer.addEventListener('pointermove', function(e){
+    if(mode !== 'draw' || !points.length) return;
+    e.preventDefault();
+    var p = toLatLng(e);
+    if(!p) return;
+    // 亚米级采样：保留操场弯道细节
+    if(distM(points[points.length-1], p) >= 0.4){
+      points.push(p);
+      update();
+    }
+  });
+  function endStroke(){
+    if(mode !== 'draw') return;
+    update();
+  }
+  layer.addEventListener('pointerup', endStroke);
+  layer.addEventListener('pointercancel', endStroke);
+
+  map.on('click', function(e){
+    if(mode !== 'pin') return;
+    strokeStarts.push(points.length);
+    points.push([e.latlng.lat, e.latlng.lng]);
+    update();
+  });
+  map.on('zoomend moveend', updateReadout);
+
+  function simplify(pts, minMeters){
+    var out = [];
+    for(var i=0;i<pts.length;i++){
+      var p = pts[i];
+      if(!p || !isFinite(p.lat) || !isFinite(p.lng)) continue;
+      if(!out.length || distM([out[out.length-1].lat,out[out.length-1].lng], [p.lat,p.lng]) >= minMeters) out.push(p);
+    }
+    if(out.length && pts.length){
+      var last = pts[pts.length-1];
+      if(last && isFinite(last.lat) && isFinite(last.lng) &&
+         distM([out[out.length-1].lat,out[out.length-1].lng], [last.lat,last.lng]) > 0.2) out.push(last);
+    }
+    return out;
+  }
+
+  // 内置路线（西田/南田标准内道）：GCJ-02 点列，加载后可直接保存
+  var builtin = null;
+  var activePreset = null;
+  try{ builtin = JSON.parse(bridge ? bridge.getBuiltinRoutes() : '{}'); }catch(e){}
+
+  function loadPreset(id){
+    if(!builtin || !builtin[id] || !builtin[id].gcj){
+      document.getElementById('hint').innerHTML = '<b style="color:#F04438">内置路线数据未加载。</b>';
+      return;
+    }
+    var r = builtin[id];
+    points = r.gcj.map(function(p){ return [p[0], p[1]]; }).filter(valid);
+    strokeStarts = [0];
+    setMode('none');
+    poly.setLatLngs(points);
+    map.fitBounds(poly.getBounds(), {padding:[70,70], maxZoom:19});
+    update();
+    activePreset = id;
+    document.getElementById('btnXitian').classList.toggle('on', id === 'xitian');
+    document.getElementById('btnNantian').classList.toggle('on', id === 'nantian');
+    document.getElementById('hint').innerHTML =
+      '<b>' + r.name + '</b> 已载入：' + points.length + ' 点 · ' + r.length_m + ' 米（' +
+      r.laps + ' 圈标准内道）。点「保存路线」写入，或继续手绘微调。';
+  }
+
+  // ---- 实地采集一圈：沿内道走一圈，自动记录真实 GPS 轨迹 ----
+  var recording = false;
+  var captureBtn = document.getElementById('btnCapture');
+  function setRecording(on){
+    recording = on;
+    captureBtn.classList.toggle('recording', on);
+    captureBtn.textContent = on ? '⏹ 结束采集' : '⏺ 实地采集一圈';
+  }
+  captureBtn.onclick = function(){
+    if(!bridge || !bridge.startCapture){
+      document.getElementById('hint').innerHTML = '<b style="color:#F04438">当前环境不支持采集，请在 App 内使用。</b>';
+      return;
+    }
+    if(!recording){
+      points = []; strokeStarts = []; setMode('none');
+      poly.setLatLngs([]);
+      if(bridge.startCapture) bridge.startCapture();
+      setRecording(true);
+      document.getElementById('hint').innerHTML =
+        '<b style="color:#12B76A">采集中…</b> 请拿着手机沿跑道<b>内道走完整一圈</b>，' +
+        '回到起点后再点「结束采集」。轨迹会实时画出（红色闪烁按钮表示正在记录）。';
+    }else{
+      if(bridge.stopCapture) bridge.stopCapture();
+      setRecording(false);
+      var info = bridge.saveCapture ? bridge.saveCapture() : null;
+      if(info){
+        try{
+          var r = JSON.parse(info);
+          if(r.ok){
+            document.getElementById('hint').innerHTML =
+              '<b style="color:#12B76A">已保存实地轨迹：</b>' + r.points + ' 点 · 约 ' +
+              Math.round(r.meters) + ' 米。返回首页即可使用。';
+          }else{
+            document.getElementById('hint').innerHTML = '<b style="color:#F04438">' + r.msg + '</b>';
+          }
+        }catch(e){}
+      }
+    }
+  };
+  // 原生采集点回传（GCJ-02 点列）
+  window.__showCapture = function(arr){
+    if(!recording) return;
+    points = arr.map(function(p){ return [p[0], p[1]]; }).filter(valid);
+    poly.setLatLngs(points);
+    if(points.length > 2){
+      update();
+      try{ map.fitBounds(poly.getBounds(), {padding:[70,70], maxZoom:19}); }catch(e){}
+    }
+  };
+
+  document.getElementById('btnXitian').onclick = function(){ setRecording(false); loadPreset('xitian'); };
+  document.getElementById('btnNantian').onclick = function(){ setRecording(false); loadPreset('nantian'); };
+  document.getElementById('btnPresetHelp').onclick = function(){
+    document.getElementById('hint').innerHTML =
+      '<b>内道说明：</b>内置路线按标准 400m 田径场第 1 道跑进线生成（弯道半径 36.8m、直道 84.39m，每圈约 400m）。' +
+      '西田中心 26.029607,119.206；南田中心 26.022389,119.215846（高德坐标）。' +
+      '已自动转 WGS84 注入；若现场需微调，可切卫星图对照后手绘覆盖。';
+  };
+
+  document.getElementById('btnDraw').onclick = function(){ activePreset = null;
+    if(recording){ if(bridge.stopCapture) bridge.stopCapture(); setRecording(false); }
+    document.getElementById('btnXitian').classList.remove('on');
+    document.getElementById('btnNantian').classList.remove('on'); setMode('draw'); };
+  document.getElementById('btnPin').onclick = function(){
+    if(recording){ if(bridge.stopCapture) bridge.stopCapture(); setRecording(false); }
+    setMode('pin'); };
+  document.getElementById('btnUndo').onclick = function(){
+    if(!strokeStarts.length){ document.getElementById('hint').textContent = '还没有可撤销的笔画。'; return; }
+    points.length = strokeStarts.pop();
+    update();
+  };
+  document.getElementById('btnClear').onclick = function(){
+    points = []; strokeStarts = []; update();
+    document.getElementById('hint').innerHTML = '已清空。先放大到你要跑的区域，再开始画。';
+  };
+  document.getElementById('btnBase').onclick = function(){
+    satellite = !satellite;
+    if(satellite){
+      map.removeLayer(roadLayer); satLayer.addTo(map); annoLayer.addTo(map);
+      this.textContent = '标准图';
+    }else{
+      map.removeLayer(satLayer); map.removeLayer(annoLayer); roadLayer.addTo(map);
+      this.textContent = '卫星图';
+    }
+  };
+  document.getElementById('btnHere').onclick = function(){
+    if(bridge && bridge.refreshLocation) bridge.refreshLocation();
+    else map.setView([center.lat, center.lng], 19);
+  };
+  document.getElementById('btnDone').onclick = function(){
+    // 只保留坐标有限的点，杜绝 NaN -> JSON null 导致保存失败
+    var clean = points.filter(function(p){ return valid(p); });
+    if(clean.length < 2){
+      document.getElementById('hint').innerHTML = '<b style="color:#F04438">有效点不足两个，无法保存。请重新画或选用内置路线。</b>';
+      return;
+    }
+    var wgs = [];
+    for(var i=0;i<clean.length;i++){
+      var c = gcj02ToWgs84(clean[i][0], clean[i][1]);
+      if(!isFinite(c[0]) || !isFinite(c[1])) continue;
+      wgs.push({lat: Math.round(c[0]*1e7)/1e7, lng: Math.round(c[1]*1e7)/1e7});
+    }
+    // 精细路线：0.8 米简化，保留弯道（内置路线点已按标准间距，无需再简化）
+    if(!activePreset) wgs = simplify(wgs, 0.8);
+    if(wgs.length < 2){
+      document.getElementById('hint').innerHTML = '<b style="color:#F04438">有效点不足两个，无法保存。请重新画或选用内置路线。</b>';
+      return;
+    }
+    var json = JSON.stringify(wgs);
+    if(json.indexOf('null') >= 0){
+      document.getElementById('hint').innerHTML = '<b style="color:#F04438">检测到无效坐标，已取消保存。请重新画或选用内置路线。</b>';
+      return;
+    }
+    if(bridge) bridge.onRouteDrawn(json);
+    else alert(json);
+  };
+
+  // 原生实时定位回调
+  window.__updateGps = function(lat, lng, accuracy, sats, isMock){
+    var g = wgs84ToGcj02(lat, lng);
+    gpsReady = true;
+    gpsDot.setLatLng([g[0], g[1]]).addTo(map);
+    gpsCircle.setLatLng([g[0], g[1]]).setRadius(Math.max(1, accuracy)).addTo(map);
+    gpsInfo = {acc:accuracy || 0, sats:sats || 0, mock:!!isMock};
+    updateReadout();
+  };
+  window.__flyTo = function(lat, lng){
+    var g = wgs84ToGcj02(lat, lng);
+    map.setView([g[0], g[1]], 19);
+    document.getElementById('hint').innerHTML = '已定位到当前位置。双指放大到能看清操场边界，再开始画。';
+    updateReadout();
+  };
+
+  if(bridge && bridge.getGpsNow) bridge.getGpsNow();
+  update();
+})();
+</script>
+</body>
+</html>

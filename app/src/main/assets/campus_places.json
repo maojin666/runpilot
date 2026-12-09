@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "campus": "福建师范大学旗山校区",
+  "note": "坐标为 GCJ-02（腾讯地图坐标拾取器）。楼群中心为实测 POI 锚点，同群分楼按中心小幅偏移估算，均可用 App 内「当前 GPS 校准」修正。秒应打卡范围通常 100-300 米，楼群内任一点都在范围内。",
+  "places": [
+    {"id":"licheng1","name":"立诚1","group":"立诚楼群（溪源江畔）","lat":26.025640,"lng":119.209843,"anchor":true},
+    {"id":"licheng2","name":"立诚2","group":"立诚楼群（溪源江畔）","lat":26.025140,"lng":119.209843,"anchor":false},
+    {"id":"zhiguang1","name":"致广1","group":"致广楼群（星雨湖畔）","lat":26.025825,"lng":119.210524,"anchor":true},
+    {"id":"zhiguang2","name":"致广2","group":"致广楼群（星雨湖畔）","lat":26.026325,"lng":119.210524,"anchor":false},
+    {"id":"zhiming1","name":"知明1","group":"知明楼群（智慧教室）","lat":26.026847,"lng":119.208507,"anchor":true},
+    {"id":"zhiming2","name":"知明2","group":"知明楼群（智慧教室）","lat":26.026847,"lng":119.209007,"anchor":false},
+    {"id":"duxing1","name":"笃行1","group":"笃行楼群（计算机中心）","lat":26.027282,"lng":119.209264,"anchor":true},
+    {"id":"duxing2","name":"笃行2","group":"笃行楼群（计算机中心）","lat":26.027782,"lng":119.209264,"anchor":false},
+    {"id":"ligong1","name":"理工1","group":"理工楼群","lat":26.028960,"lng":119.208428,"anchor":true},
+    {"id":"ligong2","name":"理工2","group":"理工楼群","lat":26.028960,"lng":119.208928,"anchor":false},
+    {"id":"renwen1","name":"人文1","group":"人文楼群（星雨湖畔）","lat":26.024428,"lng":119.212059,"anchor":true},
+    {"id":"renwen3","name":"人文3","group":"人文楼群（星雨湖畔）","lat":26.024428,"lng":119.212559,"anchor":false},
+    {"id":"youxuan","name":"又玄图书馆","group":"图书馆","lat":26.027600,"lng":119.209500,"anchor":false},
+    {"id":"baochen","name":"宝琛广场","group":"四楼之间广场","lat":26.026200,"lng":119.209600,"anchor":false},
+    {"id":"xingyu","name":"星雨湖","group":"打卡地标","lat":26.025100,"lng":119.211500,"anchor":false}
+  ]
+}

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+  :root{
+    --green:#12B76A; --green-dark:#0E9F5E; --green-soft:#EFF8F3;
+    --ink:#101828; --body:#475467; --muted:#98A2B3; --line:#EAECF0;
+    --amber:#FDB022; --amber-soft:#FFFAEB; --amber-ink:#93370D;
+    --red:#F04438; --red-soft:#FEF3F2; --blue:#1570EF;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#F5F7FA;}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:16px 14px 40px;}
+  .hero{background:linear-gradient(135deg,#12B76A 0%,#0E9F5E 100%);border-radius:22px;padding:20px 18px 18px;color:#fff;box-shadow:0 10px 26px rgba(18,183,106,.28);}
+  .hero h1{margin:12px 0 4px;font-size:23px;letter-spacing:.5px;}
+  .hero p{margin:0;font-size:12px;opacity:.9;line-height:1.6;}
+  .hero svg{width:100%;height:130px;display:block;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 4px;}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;color:var(--body);}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px;margin-top:13px;box-shadow:0 3px 12px rgba(16,24,40,.04);}
+  .card h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:9px;background:var(--green-soft);color:var(--green-dark);font-size:13px;font-weight:700;}
+  .figure{width:100%;height:132px;margin:12px 0 4px;display:block;background:var(--green-soft);border-radius:14px;}
+  .figure.warm{background:var(--amber-soft);}
+  .figure.blue{background:#EFF6FF;}
+  .card p{font-size:13px;line-height:1.85;color:var(--body);margin:10px 0 0;}
+  .card b{color:var(--ink);}
+  .kv{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;}
+  .kv span{background:#F2F4F7;border-radius:8px;padding:5px 9px;font-size:11px;color:#475467;}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:12px;font-size:14px;font-weight:600;margin-top:11px;}
+  .btn.primary{background:var(--green);color:#fff;}
+  .btn.dark{background:var(--ink);color:#fff;}
+  .btn.soft{background:#F2F4F7;color:var(--ink);}
+  .notice{background:var(--amber-soft);border:1px solid #FEDF89;border-radius:16px;padding:13px;margin-top:13px;display:flex;gap:10px;align-items:flex-start;}
+  .notice svg{width:24px;height:24px;flex:0 0 24px;}
+  .notice div{font-size:12px;line-height:1.75;color:var(--amber-ink);}
+  .note{background:#F9FAFB;border-left:3px solid var(--green);border-radius:8px;padding:9px 11px;margin-top:11px;font-size:12px;line-height:1.7;color:var(--body);}
+  .faq{font-size:13px;line-height:1.8;color:var(--body);margin:10px 0 0;}
+  .faq q{display:block;color:var(--ink);font-weight:700;font-style:normal;margin-top:9px;}
+  .footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px;}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <svg viewBox="0 0 320 130" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mapbg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+        <stop offset="1" stop-color="#EFF8F3" stop-opacity=".75"/>
+      </linearGradient>
+    </defs>
+    <rect x="52" y="8" width="216" height="112" rx="16" fill="url(#mapbg)"/>
+    <g stroke="#D6E4DC" stroke-width="1.5">
+      <path d="M52 40h216M52 72h216M52 104h216M100 8v112M148 8v112M196 8v112M244 8v112"/>
+    </g>
+    <path d="M70 96 C90 62,120 88,146 58 S196 76,224 42 S254 58,268 34" fill="none" stroke="#12B76A" stroke-width="6" stroke-linecap="round"/>
+    <path d="M70 96 C90 62,120 88,146 58 S196 76,224 42 S254 58,268 34" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 7" stroke-linecap="round" opacity=".9"/>
+    <circle cx="70" cy="96" r="9" fill="#ffffff" stroke="#12B76A" stroke-width="4"/>
+    <circle cx="268" cy="34" r="9" fill="#ffffff" stroke="#F04438" stroke-width="4"/>
+    <g transform="translate(146,12)">
+      <path d="M10 0a10 10 0 0 1 10 10c0 7-10 18-10 18S0 17 0 10A10 10 0 0 1 10 0z" fill="#FDB022"/>
+      <circle cx="10" cy="10" r="3.5" fill="#fff"/>
+    </g>
+    <g transform="translate(24,34)">
+      <rect x="0" y="0" width="20" height="56" rx="5" fill="#ffffff" opacity=".9"/>
+      <rect x="3" y="8" width="14" height="38" rx="2" fill="#12B76A" opacity=".25"/>
+      <circle cx="10" cy="51" r="2.5" fill="#12B76A"/>
+    </g>
+  </svg>
+  <h1>完整使用教程</h1>
+  <p>步道智跑 · 从安装到画路线，一步一步来</p>
+</div>
+
+<div class="chips">
+  <span class="chip">1 安装</span><span class="chip">2 开发者选项</span><span class="chip">3 模拟位置</span>
+  <span class="chip">4 权限</span><span class="chip">5 画路线</span><span class="chip">★ 内置跑道</span><span class="chip">6 配速</span>
+  <span class="chip">7 自检</span><span class="chip">8 说明</span><span class="chip">9 常见问题</span>
+</div>
+
+<div class="notice">
+  <svg viewBox="0 0 24 24" fill="none"><path d="M12 3L1.8 20.5h20.4L12 3z" fill="#FDB022" opacity=".25"/><path d="M12 8v5M12 16.5v.5" stroke="#93370D" stroke-width="2" stroke-linecap="round"/></svg>
+  <div><b>先说清楚：</b>本应用把系统定位替换成你画的轨迹，不需要 root。但步道乐跑是否接受，由它自己的反作弊校验决定。自检只能确认「注入成功」，不能保证「打卡通过」。</div>
+</div>
+
+<div class="card">
+  <h2><span class="num">1</span>安装</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <g transform="translate(40,18)">
+      <rect x="0" y="0" width="62" height="98" rx="10" fill="#ffffff" stroke="#12B76A" stroke-width="2"/>
+      <rect x="6" y="12" width="50" height="70" rx="4" fill="#EFF8F3"/>
+      <path d="M20 48l8 8 16-18" stroke="#12B76A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="31" cy="92" r="3" fill="#12B76A"/>
+    </g>
+    <path d="M122 66h34" stroke="#12B76A" stroke-width="3" stroke-linecap="round"/>
+    <path d="M150 58l10 8-10 8" stroke="#12B76A" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(178,18)">
+      <rect x="0" y="0" width="62" height="98" rx="10" fill="#ffffff" stroke="#101828" stroke-width="2"/>
+      <rect x="6" y="12" width="50" height="70" rx="4" fill="#101828"/>
+      <text x="31" y="46" font-size="13" fill="#12B76A" text-anchor="middle" font-family="sans-serif">步道</text>
+      <text x="31" y="64" font-size="13" fill="#ffffff" text-anchor="middle" font-family="sans-serif">智跑</text>
+      <circle cx="31" cy="92" r="3" fill="#101828"/>
+    </g>
+    <text x="262" y="62" font-size="11" fill="#475467" font-family="sans-serif">APK</text>
+    <text x="262" y="78" font-size="11" fill="#475467" font-family="sans-serif">final</text>
+  </svg>
+  <p>把 <b>RunPilot-v3.5.apk</b> 传到手机点开安装。提示「禁止安装未知应用」时，给文件管理器或聊天软件授权。要求 Android 7.0 以上。旧版同签名可直接覆盖，路线和设置不会丢。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">2</span>开启开发者选项</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <g transform="translate(38,10)">
+      <rect x="0" y="0" width="66" height="112" rx="10" fill="#ffffff" stroke="#101828" stroke-width="2"/>
+      <rect x="7" y="10" width="52" height="92" rx="4" fill="#F9FAFB"/>
+      <g fill="#12B76A" opacity=".75">
+        <circle cx="17" cy="24" r="4"/><rect x="27" y="21" width="26" height="6" rx="3"/>
+        <circle cx="17" cy="44" r="4"/><rect x="27" y="41" width="26" height="6" rx="3"/>
+        <circle cx="17" cy="64" r="4"/><rect x="27" y="61" width="26" height="6" rx="3"/>
+      </g>
+      <rect x="9" y="80" width="48" height="17" rx="5" fill="#12B76A" opacity=".18"/>
+      <text x="33" y="92" font-size="9" fill="#0E9F5E" text-anchor="middle" font-family="sans-serif">版本号</text>
+    </g>
+    <g transform="translate(130,38)">
+      <circle cx="0" cy="0" r="15" fill="#FDB022"/>
+      <text x="0" y="5" font-size="15" fill="#fff" text-anchor="middle" font-family="sans-serif">7</text>
+    </g>
+    <text x="158" y="44" font-size="12" fill="#475467" font-family="sans-serif">连续点击 7 次</text>
+    <g transform="translate(158,68)">
+      <rect x="0" y="0" width="128" height="34" rx="9" fill="#ffffff" stroke="#12B76A" stroke-width="1.5"/>
+      <path d="M12 17l6 6 12-13" stroke="#12B76A" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="40" y="21" font-size="10" fill="#0E9F5E" font-family="sans-serif">您已处于开发者模式</text>
+    </g>
+  </svg>
+  <p><b>设置 → 关于手机 → 版本号</b>，连续点击 7 次，直到提示「您已处于开发者模式」。部分品牌在「我的设备 → 全部参数」里。开不了就点下面的按钮直接跳。</p>
+  <button class="btn soft" onclick="Tutorial.openDev()">打开开发者选项</button>
+</div>
+
+<div class="card">
+  <h2><span class="num">3</span>设为模拟位置应用</h2>
+  <svg class="figure warm" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#FFFAEB"/>
+    <g transform="translate(70,8)">
+      <rect x="0" y="0" width="180" height="116" rx="12" fill="#ffffff" stroke="#FEDF89" stroke-width="2"/>
+      <rect x="0" y="0" width="180" height="22" rx="12" fill="#FDB022" opacity=".25"/>
+      <text x="90" y="15" font-size="10" fill="#93370D" text-anchor="middle" font-family="sans-serif">开发者选项</text>
+      <g transform="translate(12,32)">
+        <rect x="0" y="0" width="156" height="24" rx="6" fill="#F9FAFB"/>
+        <text x="8" y="16" font-size="9" fill="#475467" font-family="sans-serif">选择模拟位置信息应用</text>
+      </g>
+      <g transform="translate(12,64)">
+        <rect x="0" y="0" width="156" height="24" rx="6" fill="#EFF8F3" stroke="#12B76A" stroke-width="1"/>
+        <circle cx="13" cy="12" r="7" fill="#ffffff" stroke="#12B76A" stroke-width="2"/>
+        <circle cx="13" cy="12" r="3.5" fill="#12B76A"/>
+        <text x="28" y="16" font-size="9" fill="#0E9F5E" font-family="sans-serif">步道智跑  ✓</text>
+      </g>
+      <g transform="translate(12,92)">
+        <rect x="0" y="0" width="156" height="18" rx="5" fill="#F9FAFB"/>
+        <circle cx="13" cy="9" r="6" fill="#ffffff" stroke="#D0D5DD" stroke-width="1.5"/>
+        <text x="28" y="13" font-size="9" fill="#98A2B3" font-family="sans-serif">无</text>
+      </g>
+    </g>
+  </svg>
+  <p>开发者选项 → <b>选择模拟位置信息应用</b>（有的 ROM 叫「模拟位置信息应用」）→ 选 <b>步道智跑</b>。这一步最关键，不选它定位注入会被系统直接拒绝。</p>
+  <button class="btn soft" onclick="Tutorial.openDev()">再次打开开发者选项</button>
+</div>
+
+<div class="card">
+  <h2><span class="num">4</span>允许权限</h2>
+  <svg class="figure blue" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF6FF"/>
+    <g transform="translate(60,22)">
+      <path d="M44 0L84 14v30c0 25-18 42-40 50C22 86 4 69 4 44V14L44 0z" fill="#ffffff" stroke="#1570EF" stroke-width="2.5"/>
+      <path d="M26 46l13 13 25-28" fill="none" stroke="#12B76A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(168,26)">
+      <rect x="0" y="0" width="112" height="30" rx="8" fill="#ffffff" stroke="#D0D5DD" stroke-width="1.5"/>
+      <circle cx="14" cy="15" r="6" fill="#12B76A"/>
+      <text x="27" y="19" font-size="10" fill="#344054" font-family="sans-serif">位置权限</text>
+    </g>
+    <g transform="translate(168,66)">
+      <rect x="0" y="0" width="112" height="30" rx="8" fill="#ffffff" stroke="#D0D5DD" stroke-width="1.5"/>
+      <circle cx="14" cy="15" r="6" fill="#12B76A"/>
+      <text x="27" y="19" font-size="10" fill="#344054" font-family="sans-serif">通知权限</text>
+    </g>
+  </svg>
+  <p>定位权限点「仅在使用期间允许」或「始终允许」；Android 13 以上还要允许通知，后台运行必须有它。误点拒绝就进应用详情重新打开。</p>
+  <button class="btn soft" onclick="Tutorial.openAppDetails()">打开应用权限设置</button>
+</div>
+
+<div class="card">
+  <h2><span class="num">5</span>在地图上画你自己的路线</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <g stroke="#D6E4DC" stroke-width="1"><path d="M0 33h320M0 66h320M0 99h320M64 0v132M128 0v132M192 0v132M256 0v132"/></g>
+    <path d="M34 104 C58 66,92 90,124 56 S180 76,214 44 S268 62,290 30" fill="none" stroke="#12B76A" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="34" cy="104" r="8" fill="#fff" stroke="#12B76A" stroke-width="4"/>
+    <circle cx="290" cy="30" r="8" fill="#fff" stroke="#F04438" stroke-width="4"/>
+    <g transform="translate(112,74)">
+      <path d="M0 0c8-6 12 2 17-2 5-4 9 2 14-2l7 6c-6 7-13 4-20 8-6 3-10-4-18 1z" fill="#ffffff" stroke="#475467" stroke-width="1.5"/>
+      <circle cx="34" cy="-2" r="4" fill="#FDB022"/>
+    </g>
+    <g transform="translate(12,8)">
+      <rect x="0" y="0" width="58" height="20" rx="6" fill="#12B76A"/>
+      <text x="29" y="14" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">开始画</text>
+    </g>
+    <g transform="translate(248,102)">
+      <rect x="0" y="0" width="60" height="20" rx="6" fill="#101828"/>
+      <text x="30" y="14" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">保存路线</text>
+    </g>
+  </svg>
+  <p>点首页绿色大按钮「在地图上画路线」。地图自动定位到你当前真实位置，可拖到任何地方。点<b>开始画</b>，用手指划出曲线；松手后继续画下一笔。可<b>撤销</b>最后一笔、<b>清空</b>重画、<b>定位当前</b>回到现在的位置，画完点<b>保存路线</b>。</p>
+  <div class="note">地图是高德 GCJ-02 坐标，保存时自动转 WGS84。你画的地点，就是之后注入的地点，不会差几百米。地图瓦片需要联网加载。</div>
+  <button class="btn primary" onclick="Tutorial.openDraw()">现在去地图上画路线</button>
+</div>
+
+<div class="card" id="builtin-track">
+  <h2><span class="num">★</span>内置跑道：西田 / 南田内道</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <ellipse cx="160" cy="66" rx="112" ry="44" fill="none" stroke="#D6E4DC" stroke-width="18"/>
+    <ellipse cx="160" cy="66" rx="100" ry="34" fill="none" stroke="#12B76A" stroke-width="4"/>
+    <circle cx="260" cy="66" r="7" fill="#fff" stroke="#12B76A" stroke-width="3"/>
+    <g transform="translate(16,10)"><rect width="86" height="20" rx="6" fill="#067647"/><text x="43" y="14" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">西田内道 400m</text></g>
+    <g transform="translate(110,10)"><rect width="86" height="20" rx="6" fill="#067647"/><text x="43" y="14" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">南田内道 400m</text></g>
+    <text x="160" y="122" font-size="9" fill="#475467" text-anchor="middle" font-family="sans-serif">标准第 1 道 · 每圈约 400m · 默认 2 圈</text>
+  </svg>
+  <p>在福建师大旗山校区跑步，不用手画：首页点<b>「西田内道 400m」</b>或<b>「南田内道 400m」</b>，一键载入标准第 1 道内道路线（弯道半径 36.8m、直道 84.39m，每圈约 400m，默认 2 圈约 800m），目标距离自动设为 0.8km，点「开始」即可。地图页也有这两个快捷按钮，加载后可切卫星图对照、手绘微调。</p>
+  <div class="note">西田中心 26.029607,119.206；南田中心 26.022389,119.215846（高德坐标）。内道按标准跑道生成，已自动转 WGS84 注入；若校内实际内道与标准尺寸有出入，可在地图页手绘覆盖。</div>
+  <button class="btn primary" onclick="Tutorial.openDraw()">去地图页看内置路线</button>
+</div>
+
+<div class="card">
+  <h2><span class="num">6</span>设置配速并启动</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <g transform="translate(34,20)">
+      <circle cx="34" cy="40" r="32" fill="#ffffff" stroke="#12B76A" stroke-width="2"/>
+      <circle cx="34" cy="40" r="24" fill="none" stroke="#D6E4DC" stroke-width="2" stroke-dasharray="3 4"/>
+      <path d="M34 40l0-14M34 40l11 7" stroke="#12B76A" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="34" cy="40" r="3" fill="#12B76A"/>
+      <text x="34" y="92" font-size="11" fill="#0E9F5E" text-anchor="middle" font-family="sans-serif">步行 1.2</text>
+    </g>
+    <g transform="translate(126,20)">
+      <circle cx="34" cy="40" r="32" fill="#12B76A"/>
+      <circle cx="34" cy="40" r="24" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 4" opacity=".6"/>
+      <path d="M34 40l0-14M34 40l11 7" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="34" cy="40" r="3" fill="#ffffff"/>
+      <text x="34" y="92" font-size="11" fill="#0E9F5E" text-anchor="middle" font-family="sans-serif">跑步 3.6</text>
+    </g>
+    <g transform="translate(218,20)">
+      <circle cx="34" cy="40" r="32" fill="#ffffff" stroke="#12B76A" stroke-width="2"/>
+      <circle cx="34" cy="40" r="24" fill="none" stroke="#D6E4DC" stroke-width="2" stroke-dasharray="3 4"/>
+      <path d="M34 40l0-14M34 40l11 7" stroke="#12B76A" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="34" cy="40" r="3" fill="#12B76A"/>
+      <text x="34" y="92" font-size="11" fill="#0E9F5E" text-anchor="middle" font-family="sans-serif">骑行 10.0</text>
+    </g>
+  </svg>
+  <p>填<b>目标距离</b>（公里，如 3.0），选步行/跑步/骑行或自己填<b>速度（米/秒）</b>。速度模式选<b>真实变速</b>（推荐）：起步加速、巡航自然起伏、弯道减速、终点收速，不再是一条直线；想更明显可选「间歇跑」做快慢交替。勾选「自动折返」可让轨迹来回跑。点「开始」后状态卡会实时显示<b>当前速度 / 平均速度</b>，通知栏出现常驻提醒，到目标距离自动停。</p>
+  <div class="note">速度指的是坐标变化速度，不是你本人真的在移动。填的是平均配速，瞬时速度会围绕它上下波动。</div>
+</div>
+
+<div class="card">
+  <h2><span class="num">7</span>确认注入真的生效</h2>
+  <svg class="figure" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#EFF8F3"/>
+    <g transform="translate(96,24)">
+      <circle cx="40" cy="40" r="34" fill="#ffffff" stroke="#12B76A" stroke-width="3"/>
+      <circle cx="40" cy="40" r="24" fill="none" stroke="#12B76A" stroke-width="1.5" stroke-dasharray="4 5" opacity=".6"/>
+      <path d="M64 64l26 26" stroke="#12B76A" stroke-width="8" stroke-linecap="round"/>
+      <path d="M27 41l10 10 18-20" fill="none" stroke="#12B76A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(210,36)">
+      <rect x="0" y="0" width="86" height="52" rx="10" fill="#ffffff" stroke="#EAECF0"/>
+      <text x="43" y="21" font-size="9" fill="#475467" text-anchor="middle" font-family="sans-serif">系统授权</text>
+      <text x="43" y="40" font-size="12" fill="#12B76A" text-anchor="middle" font-family="sans-serif">✓ 已允许</text>
+    </g>
+    <g transform="translate(24,36)">
+      <rect x="0" y="0" width="66" height="52" rx="10" fill="#ffffff" stroke="#EAECF0"/>
+      <text x="33" y="21" font-size="9" fill="#475467" text-anchor="middle" font-family="sans-serif">模拟标志</text>
+      <text x="33" y="40" font-size="12" fill="#12B76A" text-anchor="middle" font-family="sans-serif">是</text>
+    </g>
+  </svg>
+  <p>首页「模拟位置自检」→「检测模拟位置状态」。它向系统申请临时测试 provider 判断授权，再读 GPS / Network 最后定位看模拟标志。看到<b>✓ 系统授权：已允许</b>且开始后坐标持续变化，说明链路通了。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">8</span>步道乐跑相关说明</h2>
+  <svg class="figure warm" viewBox="0 0 320 132" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="132" rx="14" fill="#FFFAEB"/>
+    <g transform="translate(30,14)">
+      <path d="M50 0L96 16v34c0 29-21 48-46 56C25 98 4 79 4 50V16L50 0z" fill="#ffffff" stroke="#FDB022" stroke-width="2.5"/>
+      <text x="50" y="52" font-size="30" fill="#FDB022" text-anchor="middle" font-family="sans-serif">!</text>
+    </g>
+    <g transform="translate(140,22)" fill="#93370D" font-family="sans-serif" font-size="11">
+      <text x="0" y="16">· 检测 isFromMockProvider() 标志</text>
+      <text x="0" y="40">· 加速度计 / 计步与 GPS 速度交叉校验</text>
+      <text x="0" y="64">· 校内打卡点、指定操场范围</text>
+      <text x="0" y="88">· 校园网 IP、时间段、人脸、设备绑定</text>
+    </g>
+  </svg>
+  <p>这类打卡 App 有额外校验。本应用只解决「系统定位」这一层，<b>不包含也不引导绕过对方 App 的账号、人脸或服务端校验</b>。请先确认自检通过，再判断是否需要满足其它条件。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">9</span>常见问题</h2>
+  <div class="faq">
+    <q>Q：点开始立刻停，日志写「模拟位置未授权」？</q>
+    A：第 3 步没选本应用。回开发者选项重新选「步道智跑」，重启应用。<br>
+    <q>Q：地图一片空白？</q>
+    A：需要联网加载高德瓦片，给应用联网权限或换个网络。<br>
+    <q>Q：保存路线提示「失败 / Value null」？</q>
+    A：已修复。手绘偶尔混入无效坐标导致保存失败，新版会自动跳过无效点；也可直接点「西田/南田内道」内置路线，最稳。<br>
+    <q>Q：画完线首页预览没变化？</q>
+    A：退出重进首页，或检查路线点文本框是否已有新坐标。<br>
+    <q>Q：位置差几百米？</q>
+    A：别的地图坐标系不同，本应用以高德底图为准，已做 GCJ-02 ↔ WGS84 转换。<br>
+    <q>Q：后台跑一会儿停了？</q>
+    A：系统杀后台或通知被划掉。锁定后台、允许自启动，别划掉常驻通知。
+  </div>
+</div>
+
+<button class="btn dark" onclick="Tutorial.back()">返回主界面</button>
+<div class="footer">步道智跑 · 无需 root · 数据只保存在本机</div>
+
+<script>
+(function(){
+  var n = window.Native || {};
+  window.Tutorial = {
+    openDev: function(){ if(n.openDev) n.openDev(); },
+    openAppDetails: function(){ if(n.openAppDetails) n.openAppDetails(); },
+    openDraw: function(){ if(n.openDraw) n.openDraw(); },
+    back: function(){ if(n.back) n.back(); }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.runpilot.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.runpilot.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 31
+        versionName '3.12'
+
+        // build.sh 里 aapt2 link 时已经把这些写成 manifest 占位，Gradle 走标准 manifest
+        resConfigs 'zh', 'en'
+    }
+
+    // 签名口令不入库：环境变量 RUNPILOT_KEY_PASS 优先，其次 signing/local.env
+    def localEnvFile = file('../signing/local.env')
+    def releasePass = System.getenv('RUNPILOT_KEY_PASS')
+    if (!releasePass && localEnvFile.exists()) {
+        localEnvFile.eachLine { line ->
+            def m = line =~ /^\s*RUNPILOT_KEY_PASS\s*=\s*(.*)$/
+            if (m.matches() && !releasePass) releasePass = m.group(1).trim()
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('../signing/runpilot-release.jks')
+            storePassword releasePass ?: ''
+            keyAlias 'runpilot'
+            keyPassword releasePass ?: ''
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // assets 里带了一个 2.5MB 的 shizuku.apk，压缩它没意义，用不压缩加快构建
+    aaptOptions {
+        noCompress 'apk'
+    }
+
+    packagingOptions {
+        resources {
+            // scope.list 是 Xposed 老式作用域声明，保留在 apk 根目录
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE', 'META-INF/NOTICE']
+        }
+    }
+
+    // 让 Gradle 工程与 build.sh 共用同一套源码/资源路径
+    sourceSets {
+        main {
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            java.srcDirs = ['src/main/java']
+            res.srcDirs = ['src/main/res']
+            assets.srcDirs = ['src/main/assets']
+            resources.srcDirs = ['src/main/resources']
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // 关键：Xposed API 桩只在编译期可见，绝不进 DEX（运行由容器注入）
+    compileOnly project(':xposed-stub')
+}

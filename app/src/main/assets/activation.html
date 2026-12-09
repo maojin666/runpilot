@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一键激活 · 步道智跑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: #F7F8FA; color: #101828; padding: 18px 16px 44px; line-height: 1.6; }
+  .hero { background: linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
+          border-radius:16px; padding:20px 18px; margin-bottom:14px; }
+  .hero h1 { font-size:19px; font-weight:700; margin-bottom:6px; }
+  .hero p { font-size:12.5px; opacity:.94; }
+  .card { background:#fff; border:1px solid #EAECF0; border-radius:14px;
+          padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(16,24,40,.04); }
+  .card h2 { font-size:15px; font-weight:700; margin-bottom:12px; display:flex; align-items:center; gap:7px; }
+  .bigbtn { display:block; width:100%; padding:16px; border:none; border-radius:14px;
+         font-size:16px; font-weight:700; margin-top:4px; cursor:pointer;
+         background:linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
+         box-shadow:0 4px 14px rgba(18,183,106,.28); }
+  .bigbtn:active { transform:scale(.985); }
+  .row { display:flex; align-items:center; justify-content:space-between;
+         padding:9px 0; border-bottom:1px solid #F2F4F7; font-size:13px; }
+  .row:last-child { border-bottom:none; }
+  .row .lbl { color:#344054; display:flex; align-items:center; gap:6px; }
+  .badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; white-space:nowrap; }
+  .ok { background:#ECFDF3; color:#067647; }
+  .no { background:#FEF3F2; color:#B42318; }
+  .btn { display:block; width:100%; padding:12px; border:none; border-radius:10px;
+         font-size:14px; font-weight:600; margin-top:9px; cursor:pointer; }
+  .btn-green { background:#12B76A; color:#fff; }
+  .btn-dark { background:#101828; color:#fff; }
+  .btn-line { background:#fff; color:#344054; border:1px solid #D0D5DD; }
+  .step { display:flex; gap:11px; padding:11px 0; border-bottom:1px dashed #EAECF0; }
+  .step:last-child { border-bottom:none; }
+  .num { flex:none; width:24px; height:24px; border-radius:50%; background:#12B76A;
+         color:#fff; font-size:13px; font-weight:700; text-align:center; line-height:24px; }
+  .step .txt { font-size:13px; color:#475467; }
+  .step .txt b { color:#101828; }
+  .note { background:#FFFAEB; border:1px solid #FEDF89; color:#7A5A00;
+          border-radius:10px; padding:11px 13px; font-size:12px; margin-top:12px; }
+  .note-blue { background:#EFF8FF; border:1px solid #B2DDFF; color:#175CD3; }
+  .big { text-align:center; padding:8px 0; }
+  .big svg { width:74px; height:74px; }
+  .big .state { font-size:15px; font-weight:700; margin-top:6px; }
+  .mini { font-size:11.5px; color:#98A2B3; margin-top:4px; }
+  input { width:100%; padding:11px; border:1px solid #D0D5DD; border-radius:9px; font-size:14px; }
+  /* 防风控状态卡 */
+  .shield { background:linear-gradient(135deg,#ECFDF3,#F0FDF6); border:1px solid #ABEFC6;
+            border-radius:14px; padding:14px 16px; margin-bottom:14px; }
+  .shield h3 { font-size:14px; color:#067647; font-weight:700; display:flex; align-items:center; gap:7px; }
+  .shield ul { list-style:none; margin-top:9px; }
+  .shield li { font-size:12px; color:#475467; padding:4px 0 4px 20px; position:relative; }
+  .shield li:before { content:'✓'; position:absolute; left:0; color:#12B76A; font-weight:700; }
+  .flow { display:flex; align-items:center; gap:6px; margin:6px 0 2px; font-size:11.5px; color:#667085; flex-wrap:wrap; }
+  .flow .node { background:#F2F4F7; border-radius:8px; padding:6px 9px; color:#344054; }
+  .flow .node.on { background:#ECFDF3; color:#067647; font-weight:600; }
+  .flow .arrow { color:#98A2B3; }
+  .anti { margin-top:10px; font-size:11.5px; color:#475467; border-top:1px dashed #ABEFC6; padding-top:9px; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>一键激活 · 步道智跑</h1>
+  <p>框架已内置在这个 APK 里，不用另外下载。下面的向导会一步步带你装好、授权、挂上微信。</p>
+</div>
+
+<div class="card">
+  <div class="big">
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="50" cy="50" r="46" fill="#ECFDF3"/>
+      <path d="M32 52 l12 12 l26 -28" fill="none" stroke="#12B76A" stroke-width="8"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="state" id="hookState">检测中…</div>
+    <div class="mini">模块是否已真正挂到微信进程</div>
+  </div>
+</div>
+
+<div class="shield">
+  <h3>🛡 微信定位防风控（已内置）</h3>
+  <ul>
+    <li>从真实位置平滑移动到教学楼，杜绝瞬移</li>
+    <li>到达后坐标自然漂移，避免固定点</li>
+    <li>速度 / 精度 / 海拔 / 卫星数模拟真实 GPS</li>
+    <li>清除 isFromMockProvider 等模拟标记</li>
+  </ul>
+  <div class="flow">
+    <span class="node on">真实起点</span><span class="arrow">→</span>
+    <span class="node on">平滑移动</span><span class="arrow">→</span>
+    <span class="node on">自然漂移</span><span class="arrow">→</span>
+    <span class="node on">打卡</span>
+  </div>
+  <div class="anti">
+    🛡 <b>反外挂检测</b>：隐藏 Xposed / 容器 / root 痕迹——包扫描、反射查框架类、
+    堆栈帧、方法 native 标志、CLASSPATH、/proc/maps、调试标志全部伪装，防止再被判"外挂插件"。
+  </div>
+</div>
+
+<div class="card">
+  <h2>▍一键安装（框架已内置）</h2>
+  <button class="bigbtn" onclick="oneKey()">⚡ 一键安装内置框架</button>
+  <div class="mini" style="margin-top:8px;text-align:center">点一下自动提取并安装，系统弹窗出现时点「安装」即可</div>
+  <div class="row" style="margin-top:8px"><span class="lbl">内置 Shizuku 框架</span><span class="badge" id="b-shizuku">检测中</span></div>
+  <div class="row"><span class="lbl">无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
+  <div class="row"><span class="lbl">微信</span><span class="badge" id="b-wechat">检测中</span></div>
+  <div class="row"><span class="lbl">打卡点已配置</span><span class="badge" id="b-checkin">检测中</span></div>
+  <div class="row"><span class="lbl">步道乐跑（已安装）</span><span class="badge" id="b-lepao">检测中</span></div>
+  <div class="row"><span class="lbl">乐跑模块已挂载</span><span class="badge" id="b-lepaohook">检测中</span></div>
+  <div class="mini" style="margin-top:6px">乐跑模块挂载：需先在容器里把本模块作用域勾上「步道乐跑」，并完全重启一次乐跑，再回此页查看。</div>
+</div>
+
+<div class="card">
+  <h2>▍激活向导（跟着点，一步步来）</h2>
+  <div class="step"><div class="num">1</div><div class="txt">
+    <b>点上面绿色按钮</b>装内置框架 → 系统弹窗点<b>「安装」</b>（这一步是安卓强制的，任何软件都替不了）。
+  </div></div>
+  <div class="step"><div class="num">2</div><div class="txt">
+    <b>开启无障碍：</b>点下面「开启无障碍服务」→ 打开「步道智跑 · 自动激活助手」开关。
+  </div></div>
+  <div class="step"><div class="num">3</div><div class="txt">
+    <b>框架授权：</b>点「打开框架授权」→ 按提示用无线调试授权 Shizuku（有 root 直接一键）。
+  </div></div>
+  <div class="step"><div class="num">4</div><div class="txt">
+    <b>启用模块：</b>自动助手会帮你在容器里点「启用模块 → 勾选微信 → 保存」；卡住就用下面的「帮我点」。
+  </div></div>
+  <div class="step"><div class="num">5</div><div class="txt">
+    <b>回首页</b>选教学楼 → 启动微信定位 → 秒应打卡。顶部变绿就说明生效了。
+  </div></div>
+  <button class="btn btn-green" onclick="Guide.openA11ySettings()">开启无障碍服务</button>
+  <button class="btn btn-dark" onclick="Guide.openShizuku()">打开框架授权</button>
+  <button class="btn btn-line" onclick="Guide.startAuto('lsposed')">让助手自动启用模块</button>
+  <div style="display:flex;gap:8px;margin-top:9px">
+    <input id="clickWord" placeholder="卡住了？输入屏幕上的文字">
+    <button class="btn btn-line" style="width:auto;margin:0;padding:11px 14px" onclick="Guide.clickText(document.getElementById('clickWord').value)">帮我点</button>
+  </div>
+  <button class="btn btn-line" onclick="Guide.stopAuto()">停止自动点击</button>
+  <div id="autoLog" style="margin-top:10px;background:#F9FAFB;border-radius:8px;padding:9px;font-size:11px;color:#475467;white-space:pre-wrap;max-height:110px;overflow:auto">暂无日志</div>
+</div>
+
+<div class="card">
+  <h2>▍说明（为什么还要点几下）</h2>
+  <div class="note note-blue">
+    就一个 APK，框架已经装在里面了，不用再去任何网站下载。
+    但安卓规定：装应用必须在系统弹窗点「安装」、开无障碍必须去系统设置点开关——
+    这两步是系统安全门，任何软件（包括收费的）都代替不了你本人点。
+    除此以外，下载的活、提取的活、自动点按钮的活，这个 APK 全包了。
+  </div>
+  <div class="note">
+    再说明一次：改微信定位要 hook 微信进程，必须借助框架（root+Xposed 或免 root 容器）。
+    一个 APK 无法绕过安卓的进程隔离直接改微信——这不是本软件做得不好，是系统机制。
+    内置微信定位防风控（平滑移动 + 自然漂移 + 传感器仿真）与反外挂环境检测，你只需按系统提示确认几次。
+  </div>
+</div>
+
+<script>
+function badge(id, on, yes, no) {
+  var el = document.getElementById(id);
+  el.textContent = on ? (yes||'已就绪') : (no||'未就绪');
+  el.className = 'badge ' + (on ? 'ok' : 'no');
+}
+function oneKey() {
+  try { Guide.installShizuku(); } catch(e) { alert('安装失败:' + e); }
+}
+function render() {
+  var s;
+  try { s = JSON.parse(Guide.getStatus()); } catch(e) { s = {}; }
+  badge('b-shizuku', !!s.shizuku, '已安装', '未安装');
+  badge('b-a11y', !!s.a11y, '已开启', '未开启');
+  badge('b-wechat', !!s.wechat, '已安装', '未安装');
+  badge('b-checkin', !!s.checkinOn, '已配置', '未配置');
+  badge('b-lepao', !!s.lepao, '已安装', '未安装');
+  badge('b-lepaohook', !!s.lepaoHookOk, '已挂载', '未挂载');
+  var st = document.getElementById('hookState');
+  if (s.hookOk) {
+    st.textContent = '✓ 模块已激活';
+    st.style.color = '#067647';
+  } else {
+    st.textContent = '✗ 尚未挂到微信';
+    st.style.color = '#B42318';
+  }
+  try {
+    var log = Guide.getAutoLog();
+    document.getElementById('autoLog').textContent = log || '暂无日志';
+  } catch(e) {}
+  try {
+    var r = JSON.parse(Guide.getReceipts());
+    var txt = '';
+    if (r.lepaoDiag) txt += '【乐跑诊断】\n' + r.lepaoDiag + '\n';
+    if (r.lepao) txt += '【乐跑回执】' + r.lepao + '\n';
+    if (r.wechat) txt += '【微信回执】' + r.wechat + '\n';
+    document.getElementById('diag').textContent =
+      txt || '暂无。先在容器里打开一次「步道乐跑」，再回到本页。';
+  } catch(e) {}
+}
+render();
+setInterval(render, 2500);
+</script>
+
+<div style="margin:0 16px 24px;">
+  <div style="font-weight:700;font-size:14px;color:#344054;">诊断信息</div>
+  <div style="font-size:12px;color:#667085;margin-top:4px;line-height:1.6;">
+    乐跑不出点时，把下面这段截图或复制发我 QQ ***REDACTED***，就能直接定位是「模块没挂上」还是「SDK 类没找到」。
+  </div>
+  <pre id="diag" style="margin-top:8px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:10px;padding:10px;font-size:11px;line-height:1.55;color:#475467;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;">加载中…</pre>
+</div>
+</body>
+</html>

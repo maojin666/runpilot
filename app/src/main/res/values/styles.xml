@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#12B76A</item>
+        <item name="android:colorPrimaryDark">#0E9F5E</item>
+        <item name="android:colorAccent">#12B76A</item>
+        <item name="android:windowBackground">#F5F7FA</item>
+        <item name="android:textColorPrimary">#101828</item>
+        <item name="android:textColorSecondary">#667085</item>
+    </style>
+
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_bg</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:statusBarColor">#0B8F58</item>
+    </style>
+</resources>

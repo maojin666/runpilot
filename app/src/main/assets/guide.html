@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+  :root{--green:#12B76A;--dark:#0E9F5E;--soft:#EFF8F3;--ink:#101828;--body:#475467;--muted:#98A2B3;--line:#EAECF0;--amber:#FDB022;--amber-soft:#FFFAEB;--amber-ink:#93370D;--blue:#1570EF;--blue-soft:#EFF6FF;}
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#F5F7FA;}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);padding:14px 14px 34px;}
+  .hero{background:linear-gradient(135deg,#12B76A,#0E9F5E);border-radius:20px;padding:12px 16px 16px;color:#fff;box-shadow:0 10px 26px rgba(18,183,106,.26);}
+  .hero svg{width:100%;height:104px;display:block;}
+  .hero h1{margin:4px 0 4px;font-size:22px;}
+  .hero p{margin:0;font-size:12px;opacity:.94;line-height:1.6;}
+
+  .status{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:11px;box-shadow:0 3px 12px rgba(16,24,40,.05);}
+  .status-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+  .status-title b{font-size:13px;}
+  .status-title button{border:0;background:var(--soft);color:var(--dark);font-size:11px;font-weight:700;border-radius:8px;padding:5px 9px;}
+  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+  .card.star{border-color:#FDB022;background:linear-gradient(180deg,#FFFCF5,#fff);}
+  .chip{background:#F9FAFB;border:1px solid var(--line);border-radius:9px;padding:7px 3px;text-align:center;font-size:10px;color:var(--muted);line-height:1.35;}
+  .chip.done{background:var(--soft);border-color:#ABEFC6;color:var(--dark);font-weight:700;}
+  .chip .ico{display:block;font-size:14px;margin-bottom:2px;}
+  .progress{height:5px;background:#EAECF0;border-radius:5px;margin-top:9px;overflow:hidden;}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#12B76A,#0E9F5E);border-radius:5px;transition:width .35s;}
+
+  .notice{background:var(--amber-soft);border:1px solid #FEDF89;border-radius:14px;padding:11px;margin-top:11px;display:flex;gap:9px;align-items:flex-start;}
+  .notice svg{width:21px;height:21px;flex:0 0 21px;}
+  .notice div{font-size:11.5px;line-height:1.7;color:var(--amber-ink);}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:13px;margin-top:11px;box-shadow:0 3px 12px rgba(16,24,40,.04);}
+  .card.warn{border-color:#FEDF89;background:linear-gradient(180deg,#FFFDF7,#fff);}
+  .head{display:flex;align-items:center;gap:9px;}
+  .num{width:28px;height:28px;border-radius:9px;background:var(--soft);color:var(--dark);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:0 0 28px;}
+  .head h2{margin:0;font-size:15px;flex:1;}
+  .badge{font-size:10px;font-weight:700;border-radius:20px;padding:4px 8px;background:#F2F4F7;color:var(--muted);white-space:nowrap;}
+  .badge.done{background:var(--soft);color:var(--dark);}
+  .figure{width:100%;height:112px;display:block;margin:10px 0 0;border-radius:12px;background:var(--soft);}
+  .card p{font-size:12px;line-height:1.75;color:var(--body);margin:8px 0 0;}
+  .card b{color:var(--ink);}
+  .btn{display:block;width:100%;border:0;border-radius:11px;padding:11px;font-size:13.5px;font-weight:600;margin-top:10px;background:#F2F4F7;color:var(--ink);}
+  .btn.primary{background:var(--green);color:#fff;}
+  .btn.outline{background:#fff;border:1px solid #D0D5DD;color:var(--body);}
+  .btn.blue{background:var(--blue-soft);color:var(--blue);}
+  .btn.primary-final{background:var(--green);color:#fff;font-size:15px;padding:14px;margin-top:18px;box-shadow:0 6px 16px rgba(18,183,106,.25);}
+
+  details.paths{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#FCFCFD;padding:0 10px;}
+  details.paths summary{cursor:pointer;font-size:11.5px;color:var(--dark);font-weight:700;padding:9px 0;list-style:none;}
+  details.paths summary::-webkit-details-marker{display:none;}
+  details.paths summary:before{content:'▸ ';font-size:12px;}
+  details.paths[open] summary:before{content:'▾ ';}
+  .path{padding:7px 0;border-top:1px dashed var(--line);font-size:11px;color:var(--body);line-height:1.6;display:none;}
+  .path.show{display:block;}
+  .path b{display:block;color:var(--ink);font-size:11.5px;}
+  .key{background:#FEF0C7;border-radius:5px;padding:1px 4px;color:#93370D;font-weight:700;}
+
+  .foot{text-align:center;color:var(--muted);font-size:11px;margin-top:14px;line-height:1.7;}
+
+  .romcard{background:linear-gradient(180deg,#EFF6FF,#fff);border:1px solid #B2DDFF;border-radius:14px;padding:11px 12px;margin-top:11px;}
+  .romcard b{display:block;font-size:12px;color:#175CD3;margin-bottom:4px;}
+  .romcard .rom{font-size:12px;color:#344054;line-height:1.6;}
+  .romcard select{margin-top:8px;width:100%;border:1px solid #D0D5DD;border-radius:9px;padding:8px;font-size:12px;background:#fff;color:#344054;}
+  .pathbox{margin-top:10px;border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:#FCFCFD;}
+  .pathbox b{display:block;font-size:11.5px;color:var(--dark);margin-bottom:3px;}
+  .pathbox p{margin:0;font-size:11px;line-height:1.7;color:var(--body);}
+  .device-note{background:#FEF0C7;border-left:3px solid #FDB022;padding:7px 9px;border-radius:6px;font-size:11px;color:#93370D;line-height:1.65;margin-top:8px;}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <svg viewBox="0 0 320 104" xmlns="http://www.w3.org/2000/svg">
+    <rect x="76" y="2" width="168" height="98" rx="15" fill="#ffffff" opacity=".95"/>
+    <g stroke="#D6E4DC" stroke-width="1"><path d="M76 26h168M76 50h168M76 74h168M118 2v98M160 2v98M202 2v98"/></g>
+    <path d="M92 82 C112 52,142 74,168 44 S216 60,238 28" fill="none" stroke="#12B76A" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="92" cy="82" r="7" fill="#fff" stroke="#12B76A" stroke-width="3.5"/>
+    <circle cx="238" cy="28" r="7" fill="#fff" stroke="#F04438" stroke-width="3.5"/>
+    <g transform="translate(26,22)"><rect x="0" y="0" width="36" height="58" rx="7" fill="#ffffff" opacity=".85"/><circle cx="18" cy="29" r="10" fill="#12B76A" opacity=".25"/><circle cx="18" cy="29" r="4" fill="#12B76A"/></g>
+    <g transform="translate(258,24)"><rect x="0" y="0" width="36" height="58" rx="7" fill="#ffffff" opacity=".85"/><rect x="7" y="9" width="22" height="4" rx="2" fill="#12B76A" opacity=".5"/><rect x="7" y="19" width="22" height="4" rx="2" fill="#12B76A" opacity=".5"/><rect x="7" y="29" width="22" height="4" rx="2" fill="#12B76A" opacity=".5"/></g>
+  </svg>
+  <h1>首次使用引导</h1>
+  <p>下面几项会自动检测状态，完成一项就亮一个勾 · 无需 root</p>
+</div>
+
+<div class="status">
+  <div class="status-title"><b>当前配置状态</b><button onclick="Guide.refresh()">重新检测</button></div>
+  <div class="chips">
+    <div class="chip" id="chipA11y"><span class="ico">🤝</span>无障碍<br>全自动</div>
+    <div class="chip" id="chipDev"><span class="ico">⚙</span>开发者<br>选项</div>
+    <div class="chip" id="chipMock"><span class="ico">📍</span>模拟<br>位置</div>
+    <div class="chip" id="chipLoc"><span class="ico">🔒</span>定位权限<br>+通知</div>
+  </div>
+  <div class="progress"><i id="progress"></i></div>
+</div>
+
+<div class="romcard">
+  <b>已识别你的手机系统 · 支持全部常见安卓机型</b>
+  <div class="rom" id="romText">识别中…</div>
+  <select id="brandSel" onchange="Guide.setBrand(this.value)">
+    <option value="xiaomi_hyper">小米/红米 · 澎湃OS HyperOS</option>
+    <option value="xiaomi_miui">小米/红米 · MIUI</option>
+    <option value="huawei">华为 · EMUI/HarmonyOS</option>
+    <option value="honor">荣耀 · MagicOS</option>
+    <option value="oppo">OPPO/一加/realme · ColorOS</option>
+    <option value="vivo">vivo/iQOO · OriginOS</option>
+    <option value="samsung">三星 · One UI</option>
+    <option value="meizu">魅族 · Flyme</option>
+    <option value="zte">中兴/努比亚 · MyOS</option>
+    <option value="lenovo">联想/摩托罗拉 · ZUI</option>
+    <option value="google">谷歌/Pixel · 原生 Android</option>
+    <option value="other">其他安卓（通用搜索法）</option>
+  </select>
+  <div class="device-note">识别错了直接选对应品牌，下面路径立刻切换。<b>任何机型都能用「设置顶栏搜索」完成配置</b>，不必依赖自动识别。</div>
+</div>
+
+<div class="notice">
+  <svg viewBox="0 0 24 24" fill="none"><path d="M12 3L1.8 20.5h20.4L12 3z" fill="#FDB022" opacity=".25"/><path d="M12 8v5M12 16.5v.5" stroke="#93370D" stroke-width="2" stroke-linecap="round"/></svg>
+  <div><b>先说清楚：</b>本应用用 Android 官方模拟位置接口注入坐标，系统里读定位的应用都能收到。步道乐跑是否认可由它自己的反作弊决定，请先用首页「模拟位置自检」确认注入生效。</div>
+</div>
+
+<div class="card">
+  <div class="head"><span class="num">!</span><h2>按你的系统照着点（全路径）</h2><span class="badge">v3.10</span></div>
+  <p>下面几条按当前机型自动生成。<b>找不到就往下看「通用搜索法」</b>，在设置顶栏搜关键词，任何安卓机型都能到同一个开关。</p>
+  <div class="pathbox"><b>① 无障碍（最重要）</b><p id="pathA11y">识别中…</p></div>
+  <div class="pathbox"><b>② 开发者选项</b><p id="pathDev">识别中…</p></div>
+  <div class="pathbox"><b>③ 模拟位置信息应用</b><p id="pathMock">识别中…</p></div>
+  <div class="pathbox"><b>④ 电池白名单 / 后台运行</b><p id="pathBattery">识别中…</p></div>
+  <div class="pathbox"><b>⑤ 位置权限（精确位置）</b><p id="pathLocation">识别中…</p></div>
+  <div class="pathbox"><b>⑥ 通用搜索法（任何机型兜底）</b><p id="pathUniversal">识别中…</p></div>
+  <div class="device-note" id="vmNote">环境说明：真机已实测可跑通步道乐跑；<b>VMOS / 云手机 / 虚拟机未实测，不保证可用</b>。优先用真机。</div>
+</div>
+
+<div class="card star">
+  <div class="head"><span class="num">0</span><h2>开启无障碍（最关键，只做一次）</h2><span class="badge" id="badgeA11y">待完成</span></div>
+  <p>开启后，助手会<b>自动帮你把剩下所有权限点完</b>：定位、后台定位、安装未知来源、模拟位置授权……不用你一项项手动找。</p>
+  <p>点下面按钮会跳到系统无障碍设置 → 找到 <b>「步道智跑 · 全自动助手」</b> → 打开开关 → 允许。开了之后<b>回到这个页面会自动接着往下走</b>。</p>
+  <button class="btn primary" onclick="Guide.openA11y()">一键开启无障碍（自动给权限）</button>
+</div>
+
+<div class="card">
+  <div class="head"><span class="num">1</span><h2>开启开发者选项</h2><span class="badge" id="badgeDev">待完成</span></div>
+  <svg class="figure" viewBox="0 0 320 112" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="112" rx="12" fill="#EFF8F3"/>
+    <g transform="translate(46,6)"><rect x="0" y="0" width="62" height="100" rx="10" fill="#fff" stroke="#12B76A" stroke-width="2"/>
+      <rect x="7" y="10" width="48" height="80" rx="4" fill="#F9FAFB"/>
+      <text x="31" y="32" font-size="9" fill="#475467" text-anchor="middle" font-family="sans-serif">关于手机</text>
+      <rect x="11" y="46" width="40" height="16" rx="4" fill="#12B76A" opacity=".18"/>
+      <text x="31" y="57" font-size="9" fill="#0E9F5E" text-anchor="middle" font-family="sans-serif">版本号</text>
+    </g>
+    <circle cx="150" cy="44" r="17" fill="#FDB022"/>
+    <text x="150" y="50" font-size="16" fill="#fff" text-anchor="middle" font-family="sans-serif">7</text>
+    <text x="180" y="40" font-size="11" fill="#475467" font-family="sans-serif">连点 7 次</text>
+    <g transform="translate(180,58)"><rect x="0" y="0" width="108" height="26" rx="8" fill="#fff" stroke="#12B76A"/>
+      <path d="M10 13l5 5 10-11" stroke="#12B76A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <text x="32" y="17" font-size="9" fill="#0E9F5E" font-family="sans-serif">开发者模式已开</text>
+    </g>
+  </svg>
+  <p>设置 → 关于手机 → 连续点击「版本号」<b>7 次</b>，直到提示「您已处于开发者模式」。部分手机在「我的设备 → 全部参数」里。</p>
+  <button class="btn" onclick="Guide.openDev()">一键打开开发者选项</button>
+</div>
+
+<div class="card warn">
+  <div class="head"><span class="num">2</span><h2>选择模拟位置信息应用</h2><span class="badge" id="badgeMock">待完成</span></div>
+  <svg class="figure" viewBox="0 0 320 112" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="112" rx="12" fill="#FFFAEB"/>
+    <g transform="translate(56,6)"><rect x="0" y="0" width="208" height="100" rx="11" fill="#fff" stroke="#FDB022" stroke-width="2"/>
+      <rect x="0" y="0" width="208" height="20" rx="11" fill="#FDB022" opacity=".22"/>
+      <text x="104" y="14" font-size="9" fill="#93370D" text-anchor="middle" font-family="sans-serif">开发者选项（向下滑）</text>
+      <text x="12" y="38" font-size="9" fill="#475467" font-family="sans-serif">选择模拟位置信息应用</text>
+      <g transform="translate(10,48)"><rect x="0" y="0" width="188" height="20" rx="5" fill="#EFF8F3" stroke="#12B76A"/>
+        <circle cx="12" cy="10" r="6" fill="#fff" stroke="#12B76A" stroke-width="2"/><circle cx="12" cy="10" r="3" fill="#12B76A"/>
+        <text x="26" y="14" font-size="9" fill="#0E9F5E" font-family="sans-serif">步道智跑 ✓</text>
+      </g>
+      <g transform="translate(10,72)"><rect x="0" y="0" width="188" height="18" rx="5" fill="#F9FAFB"/>
+        <circle cx="12" cy="9" r="5" fill="#fff" stroke="#D0D5DD"/><text x="26" y="13" font-size="9" fill="#98A2B3" font-family="sans-serif">无</text>
+      </g>
+    </g>
+  </svg>
+  <p><b>最关键的一步</b>：在开发者选项里向下滑，找到 <span class="key">选择模拟位置信息应用</span>，勾选 <b>步道智跑</b>。不选就无法注入坐标。返回本页后上面的勾会自动亮起。</p>
+  <details class="paths">
+    <summary>不同手机在哪找这一项？点开看你的品牌</summary>
+    <div class="path" data-brand="xiaomi"><b>小米 / 红米</b>设置 → 更多设置 → 开发者选项 → 往下找「选择模拟位置信息应用」</div>
+    <div class="path" data-brand="huawei"><b>华为</b>设置 → 系统和更新 → 开发者选项 → 「选择模拟位置信息应用」</div>
+    <div class="path" data-brand="honor"><b>荣耀</b>设置 → 系统和更新 → 开发者选项 → 「选择模拟位置信息应用」</div>
+    <div class="path" data-brand="oppo"><b>OPPO / 一加</b>设置 → 其他设置 → 开发者选项 → 「选择模拟位置信息应用」</div>
+    <div class="path" data-brand="vivo"><b>vivo</b>设置 → 系统管理 → 开发者选项 → 「选择模拟位置信息应用」</div>
+    <div class="path" data-brand="samsung"><b>三星</b>设置 → 开发者选项 → 「选择模拟位置应用」</div>
+    <div class="path" data-brand="other"><b>其他品牌</b>设置 → 搜索「开发者选项」→ 向下滑找「模拟位置」相关项</div>
+  </details>
+  <button class="btn" onclick="Guide.openDev()">打开开发者选项去勾选</button>
+</div>
+
+<div class="card">
+  <div class="head"><span class="num">3</span><h2>允许定位与通知权限</h2><span class="badge" id="badgeLoc">待完成</span></div>
+  <svg class="figure" viewBox="0 0 320 112" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="112" rx="12" fill="#EFF6FF"/>
+    <g transform="translate(52,14)"><path d="M42 0L80 13v28c0 24-17 40-38 47C21 81 4 65 4 41V13L42 0z" fill="#fff" stroke="#1570EF" stroke-width="2.5"/>
+      <path d="M25 40l12 12 22-25" stroke="#12B76A" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(160,20)"><rect x="0" y="0" width="120" height="30" rx="8" fill="#fff" stroke="#D0D5DD"/>
+      <circle cx="14" cy="15" r="6" fill="#12B76A"/><text x="27" y="19" font-size="10" fill="#344054" font-family="sans-serif">位置权限</text></g>
+    <g transform="translate(160,60)"><rect x="0" y="0" width="120" height="30" rx="8" fill="#fff" stroke="#D0D5DD"/>
+      <circle cx="14" cy="15" r="6" fill="#12B76A"/><text x="27" y="19" font-size="10" fill="#344054" font-family="sans-serif">通知权限</text></g>
+  </svg>
+  <p>点下面按钮会弹出系统权限框，位置选 <b>「仅使用期间允许」或「始终允许」</b>，通知选 <b>「允许」</b>。误点拒绝也没关系，再点一次或去应用详情重开。</p>
+  <button class="btn blue" onclick="Guide.requestPerms()">一键申请定位与通知权限</button>
+  <button class="btn outline" onclick="Guide.openDetails()">去应用详情页手动开启</button>
+</div>
+
+<div class="card">
+  <div class="head"><span class="num">4</span><h2>画路线、设置参数并开始</h2><span class="badge" id="badgeStep4">最后一步</span></div>
+  <svg class="figure" viewBox="0 0 320 112" xmlns="http://www.w3.org/2000/svg">
+    <rect width="320" height="112" rx="12" fill="#EFF8F3"/>
+    <g stroke="#D6E4DC" stroke-width="1"><path d="M0 28h320M0 56h320M0 84h320M60 0v112M120 0v112M180 0v112M240 0v112"/></g>
+    <path d="M28 90 C52 58,88 80,118 50 S170 66,202 38 S256 54,282 22" fill="none" stroke="#12B76A" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="28" cy="90" r="7" fill="#fff" stroke="#12B76A" stroke-width="3"/>
+    <circle cx="282" cy="22" r="7" fill="#fff" stroke="#F04438" stroke-width="3"/>
+    <g transform="translate(118,70)"><path d="M0 0c7-5 11 2 15-2 5-4 8 2 13-2l6 6c-6 6-12 4-18 7-6 3-9-4-16 1z" fill="#fff" stroke="#475467"/><circle cx="30" cy="-2" r="3.5" fill="#FDB022"/></g>
+    <g transform="translate(12,6)"><rect x="0" y="0" width="54" height="19" rx="6" fill="#12B76A"/><text x="27" y="13" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">精准加点</text></g>
+    <g transform="translate(248,84)"><rect x="0" y="0" width="62" height="19" rx="6" fill="#101828"/><text x="31" y="13" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif">保存路线</text></g>
+  </svg>
+  <p>首页点绿色大按钮「在地图上画路线」，先放大到操场，再用<b>画曲线</b>或<b>精准加点</b>画好并保存；填目标距离、速度，点「开始」。</p>
+</div>
+
+<div class="card warn">
+  <div class="head"><span class="num">?</span><h2>权限都给了还是闪退？</h2><span class="badge">别急着重装</span></div>
+  <p>先点下面「导出诊断日志」，会生成 <b>runpilot_diag.txt</b>（在「下载」目录）。里面有机型、Android 版本、当时的权限状态、崩溃堆栈。把它发我 <b>QQ ***REDACTED***</b>，我能直接定位是哪一步崩的。</p>
+  <p>顺手确认两件事：<b>开发者选项 → 选择模拟位置信息应用</b> 选的是「步道智跑」；<b>无障碍 → 已下载的服务 / 已安装的服务</b> 里「步道智跑 · 全自动助手」是开着的。不同品牌入口不同，用上面的「通用搜索法」最快。</p>
+  <button class="btn outline" onclick="Guide.exportLogs()">导出诊断日志（闪退排查）</button>
+</div>
+
+<button class="btn primary-final" onclick="Guide.enter()">我已设置好，进入应用</button>
+<div class="foot">四项状态全绿后再开始 · 首页「完整教程」有全部步骤和常见问题</div>
+
+<script>
+(function(){
+  var n = window.Native || {};
+
+  function mark(chipId, badgeId, on, label){
+    var chip = document.getElementById(chipId);
+    var badge = document.getElementById(badgeId);
+    if(chip){ chip.className = on ? 'chip done' : 'chip'; }
+    if(badge){
+      badge.className = on ? 'badge done' : 'badge';
+      badge.textContent = on ? '✓ 已完成' : (label || '待完成');
+    }
+  }
+
+  function loadPaths(){
+    var p;
+    try{ p = JSON.parse(n.getPaths()); }catch(e){ return; }
+    var map = {pathA11y:'a11y', pathDev:'dev', pathMock:'mock', pathBattery:'battery', pathLocation:'location', pathUniversal:'universal'};
+    for(var id in map){
+      var el = document.getElementById(id);
+      if(el && p[map[id]]) el.textContent = p[map[id]];
+    }
+    var rt = document.getElementById('romText');
+    if(rt && p.rom) rt.textContent = p.rom + ' · 机型 ' + (p.device || '-');
+    var vm = document.getElementById('vmNote');
+    if(vm && p.vm) vm.textContent = p.vm;
+    var sel = document.getElementById('brandSel');
+    if(sel){
+      var s2;
+      try{ s2 = JSON.parse(n.getStatus()); }catch(e){ s2 = null; }
+      if(s2 && s2.brand) sel.value = s2.brand;
+    }
+  }
+
+  window.refreshStatus = function(){
+    var s;
+    try{ s = JSON.parse(n.getStatus()); }catch(e){ return; }
+    mark('chipA11y', 'badgeA11y', !!s.a11y, '待完成');
+    mark('chipDev',  'badgeDev',  !!s.dev,  '待完成');
+    mark('chipMock', 'badgeMock', !!s.mock, '最关键');
+    mark('chipLoc',  'badgeLoc',  !!s.loc && !!s.notif, '待完成');
+
+    var done = (s.a11y?1:0) + (s.dev?1:0) + (s.mock?1:0) + ((s.loc && s.notif)?1:0);
+    document.getElementById('progress').style.width = (done/4*100) + '%';
+
+    var paths = document.querySelectorAll('.path');
+    for(var i=0;i<paths.length;i++){
+      paths[i].className = paths[i].getAttribute('data-brand') === s.brand ? 'path show' : 'path';
+    }
+    loadPaths();
+  };
+
+  window.Guide = {
+    refresh: function(){ window.refreshStatus(); },
+    openA11y: function(){ if(n.openA11y) n.openA11y(); },
+    openDev: function(){ if(n.openDev) n.openDev(); },
+    openDetails: function(){ if(n.openDetails) n.openDetails(); },
+    requestPerms: function(){ if(n.requestPerms) n.requestPerms(); },
+    setBrand: function(v){ if(n.setBrand){ n.setBrand(v); window.refreshStatus(); } },
+    exportLogs: function(){ if(n.exportLogs) n.exportLogs(); },
+    enter: function(){ if(n.enter) n.enter(); }
+  };
+
+  window.refreshStatus();
+})();
+</script>
+</body>
+</html>

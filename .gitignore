@@ -1,0 +1,25 @@
+# 本地 SDK / 机器相关配置
+local.properties
+.gradle/
+.gradle-home/
+build/
+output/
+*.iml
+.idea/
+
+# 签名材料（不要上传私钥或口令）
+signing/*.jks
+signing/*.keystore
+signing/*.p12
+signing/local.env
+signing/github_token.env
+
+# 远程代操作里的二进制工具与截图
+远程代操作/scrcpy-win64-v2.7/
+远程代操作/截图/
+远程代操作/current.png
+
+# 系统文件
+.DS_Store
+Thumbs.db
+signing/github_token.env.bak

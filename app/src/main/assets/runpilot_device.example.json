@@ -1,0 +1,11 @@
+{
+  "_说明": "设备指纹伪装配置。复制到 /sdcard/Download/runpilot_device.json 后生效。默认关闭。",
+  "_警告": "如果你的微信账号本来就在这台真机上使用，改 IMEI/Android ID 会被判成『换设备登录』，反而触发风控。只有在『新号 / 容器克隆 / 多号隔离』场景才建议开启。",
+  "_用法": "enabled=true 开启；seed 是固定种子，相同 seed 每次派生出完全相同的设备标识（不会每次变）；imei/androidId/mac 可留空由 seed 自动派生，也可手动指定。",
+
+  "enabled": false,
+  "seed": "把这里换成你自己的固定种子字符串",
+  "imei": "",
+  "androidId": "",
+  "mac": ""
+}
