@@ -23,3 +23,6 @@ signing/github_token.env
 .DS_Store
 Thumbs.db
 signing/github_token.env.bak
+
+# 调试截屏（不入库）
+screen_*.png

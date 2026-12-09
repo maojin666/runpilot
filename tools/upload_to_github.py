@@ -124,6 +124,7 @@ def main():
     ap.add_argument("--description", default="步道智跑 RunPilot · 安卓原生模拟位置与轨迹配速控制工具（学习用途）")
     ap.add_argument("--private", action="store_true", help="创建私有仓库（默认公开）")
     ap.add_argument("--sync", action="store_true", help="先本地 commit，再同步到 GitHub")
+    ap.add_argument("--replace", action="store_true", help="全量替换：线上与本地完全一致（会删除本地已不存在的文件）")
     ap.add_argument("--message", default="Update RunPilot", help="提交信息")
     ap.add_argument("--workers", type=int, default=8)
     ns = ap.parse_args()
@@ -182,8 +183,12 @@ def main():
                 print("  已上传 blob %d/%d" % (i, len(futures)))
 
     tree_payload = {"tree": tree}
-    if base_tree_sha:
+    # 默认增量：保留线上已有文件；--replace：全量替换，删除本地已不存在的文件。
+    # 用 --replace 可清掉误传的临时文件，保证「线上 == 本地」。
+    if base_tree_sha and not ns.replace:
         tree_payload["base_tree"] = base_tree_sha
+    elif ns.replace:
+        print("全量替换模式：线上将只保留这 %d 个文件" % len(tree))
     created_tree = api("POST", "/repos/%s/%s/git/trees" % (owner, name), token, tree_payload)
 
     commit_payload = {
