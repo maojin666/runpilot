@@ -64,7 +64,8 @@
 
 <div class="hero">
   <h1>一键激活 · 步道智跑</h1>
-  <p>框架已内置在这个 APK 里，不用另外下载。下面的向导会一步步带你装好、授权、挂上微信。</p>
+  <p>先说清楚：<b>Shizuku 只做授权，不是 hook 框架</b>。要改微信定位，必须再装一个 Xposed 框架
+  （LSPosed / 太极），并把本模块勾上「微信」作用域。本页会实时告诉你卡在哪一步。</p>
 </div>
 
 <div class="card">
@@ -100,38 +101,45 @@
 </div>
 
 <div class="card">
-  <h2>▍一键安装（框架已内置）</h2>
-  <button class="bigbtn" onclick="oneKey()">⚡ 一键安装内置框架</button>
-  <div class="mini" style="margin-top:8px;text-align:center">点一下自动提取并安装，系统弹窗出现时点「安装」即可</div>
-  <div class="row" style="margin-top:8px"><span class="lbl">内置 Shizuku 框架</span><span class="badge" id="b-shizuku">检测中</span></div>
-  <div class="row"><span class="lbl">无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
-  <div class="row"><span class="lbl">微信</span><span class="badge" id="b-wechat">检测中</span></div>
-  <div class="row"><span class="lbl">打卡点已配置</span><span class="badge" id="b-checkin">检测中</span></div>
-  <div class="row"><span class="lbl">步道乐跑（已安装）</span><span class="badge" id="b-lepao">检测中</span></div>
+  <h2>▍环境自检（自动刷新）</h2>
+  <div class="row" style="margin-top:8px"><span class="lbl">① Shizuku 授权层</span><span class="badge" id="b-shizuku">检测中</span></div>
+  <div class="row"><span class="lbl">② Xposed 框架（hook 微信必需）</span><span class="badge" id="b-lsposed">检测中</span></div>
+  <div class="row"><span class="lbl">③ 无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
+  <div class="row"><span class="lbl">④ 微信</span><span class="badge" id="b-wechat">检测中</span></div>
+  <div class="row"><span class="lbl">⑤ 本模块已挂到微信</span><span class="badge" id="b-hook">检测中</span></div>
+  <div class="row"><span class="lbl">步道乐跑</span><span class="badge" id="b-lepao">检测中</span></div>
   <div class="row"><span class="lbl">乐跑模块已挂载</span><span class="badge" id="b-lepaohook">检测中</span></div>
-  <div class="mini" style="margin-top:6px">乐跑模块挂载：需先在容器里把本模块作用域勾上「步道乐跑」，并完全重启一次乐跑，再回此页查看。</div>
+  <div class="mini" id="nextStep" style="margin-top:10px;background:#FFF4E5;color:#B54708;padding:10px;border-radius:8px;line-height:1.6">检测中…</div>
+  <button class="bigbtn" style="margin-top:10px" onclick="oneKey()">⚡ 安装 / 打开 Shizuku（授权层）</button>
+  <div class="mini" style="margin-top:6px;text-align:center">这一步只装授权工具，不能 hook 微信。hook 框架看下一步。</div>
+  <button class="btn btn-line" style="margin-top:8px" onclick="Guide.openUrl('lsposed')">获取 LSPosed 框架（需 root / 太极）</button>
 </div>
 
 <div class="card">
   <h2>▍激活向导（跟着点，一步步来）</h2>
   <div class="step"><div class="num">1</div><div class="txt">
-    <b>点上面绿色按钮</b>装内置框架 → 系统弹窗点<b>「安装」</b>（这一步是安卓强制的，任何软件都替不了）。
+    <b>装 hook 框架（关键）：</b>本模块要改微信定位，必须有 <b>LSPosed</b>（需 root + Magisk）或
+    <b>太极 · 阳 Deep</b>（免 root，但要先在太极里「创建应用」把微信安装到太极 container）。
+    没有这一步，后面全部无效——Shizuku 不能替代它。
   </div></div>
   <div class="step"><div class="num">2</div><div class="txt">
-    <b>开启无障碍：</b>点下面「开启无障碍服务」→ 打开「步道智跑 · 自动激活助手」开关。
+    <b>框架里启用本模块：</b>打开框架 → 模块列表里勾选「步道智跑」→
+    作用域勾上<b>微信</b>（改微信定位）和<b>步道乐跑</b>（乐跑打卡）→ 按提示重启这两个 App。
   </div></div>
   <div class="step"><div class="num">3</div><div class="txt">
-    <b>框架授权：</b>点「打开框架授权」→ 按提示用无线调试授权 Shizuku（有 root 直接一键）。
+    <b>开启无障碍：</b>点下面「开启无障碍服务」→ 打开「步道智跑 · 全自动助手」开关。
+    这一步只负责在框架界面帮你点按钮，不能替代框架本身。
   </div></div>
   <div class="step"><div class="num">4</div><div class="txt">
-    <b>启用模块：</b>自动助手会帮你在容器里点「启用模块 → 勾选微信 → 保存」；卡住就用下面的「帮我点」。
+    <b>（可选）Shizuku 授权：</b>只有用 Shizuku 相关框架时才需要。点「打开框架授权」→ 无线调试配对 → 启动。
+    <b>配对完不知道干啥是正常的</b>——它只是授权，不会自己弹微信界面。
   </div></div>
   <div class="step"><div class="num">5</div><div class="txt">
-    <b>回首页</b>选教学楼 → 启动微信定位 → 秒应打卡。顶部变绿就说明生效了。
+    <b>回首页</b>选教学楼 → 启动微信定位 → 秒应打卡。环境自检第⑤项变绿才说明真的生效了。
   </div></div>
   <button class="btn btn-green" onclick="Guide.openA11ySettings()">开启无障碍服务</button>
   <button class="btn btn-dark" onclick="Guide.openShizuku()">打开框架授权</button>
-  <button class="btn btn-line" onclick="Guide.startAuto('lsposed')">让助手自动启用模块</button>
+  <button class="btn btn-line" onclick="Guide.startAuto('lsposed')">打开框架（助手辅助点击）</button>
   <div style="display:flex;gap:8px;margin-top:9px">
     <input id="clickWord" placeholder="卡住了？输入屏幕上的文字">
     <button class="btn btn-line" style="width:auto;margin:0;padding:11px 14px" onclick="Guide.clickText(document.getElementById('clickWord').value)">帮我点</button>
@@ -143,15 +151,15 @@
 <div class="card">
   <h2>▍说明（为什么还要点几下）</h2>
   <div class="note note-blue">
-    就一个 APK，框架已经装在里面了，不用再去任何网站下载。
-    但安卓规定：装应用必须在系统弹窗点「安装」、开无障碍必须去系统设置点开关——
-    这两步是系统安全门，任何软件（包括收费的）都代替不了你本人点。
-    除此以外，下载的活、提取的活、自动点按钮的活，这个 APK 全包了。
+    一个 APK 能装好的是<b>授权工具 Shizuku</b> 和<b>本模块</b>。但 android 的进程隔离决定了：
+    要改微信进程里的定位，必须有 <b>Xposed 框架</b>（LSPosed / 太极 / 应用转生）把本模块注入微信。
+    这一步不能靠一个普通 APK 绕过——任何声称"只装一个 APK 就能改微信"的都是骗人的。
   </div>
   <div class="note">
-    再说明一次：改微信定位要 hook 微信进程，必须借助框架（root+Xposed 或免 root 容器）。
-    一个 APK 无法绕过安卓的进程隔离直接改微信——这不是本软件做得不好，是系统机制。
-    内置微信定位防风控（平滑移动 + 自然漂移 + 传感器仿真）与反外挂环境检测，你只需按系统提示确认几次。
+    <b>你现在的状态</b>：手机上只有 Shizuku（已配对），没装 LSPosed，所以"启动模块 / 自动点击"都无从谈起。
+    正确顺序是 ① 装框架 → ② 框架里启用本模块并勾微信 → ③ 重启微信 → ④ 回本页确认第⑤项变绿。
+    Shizuku 配对完没反应<b>是正常的</b>，它本来就不负责拉起微信界面。
+    微信定位防风控（平滑移动 + 自然漂移 + 传感器仿真）已内置，框架到位后自动生效。
   </div>
 </div>
 
@@ -163,16 +171,29 @@ function badge(id, on, yes, no) {
 }
 function oneKey() {
   try { Guide.installShizuku(); } catch(e) { alert('安装失败:' + e); }
+  alert('注意：Shizuku 只是授权工具，不会 hook 微信。请再获取 LSPosed / 太极框架，并在框架里启用本模块、勾选微信作用域。');
 }
 function render() {
   var s;
   try { s = JSON.parse(Guide.getStatus()); } catch(e) { s = {}; }
   badge('b-shizuku', !!s.shizuku, '已安装', '未安装');
+  badge('b-lsposed', !!(s.lsposed||s.taichi||s.appspace), '已安装', '未安装');
   badge('b-a11y', !!s.a11y, '已开启', '未开启');
   badge('b-wechat', !!s.wechat, '已安装', '未安装');
-  badge('b-checkin', !!s.checkinOn, '已配置', '未配置');
+  badge('b-hook', !!s.hookOk, '已挂载', '未挂载');
   badge('b-lepao', !!s.lepao, '已安装', '未安装');
   badge('b-lepaohook', !!s.lepaoHookOk, '已挂载', '未挂载');
+  // 智能提示：按顺序找出卡住的那一步，直接告诉用户下一步做什么
+  var next;
+  if (!s.wechat) next = '微信未安装，先装微信。';
+  else if (!(s.lsposed||s.taichi||s.appspace))
+    next = '<b>卡在第①步</b>：没检测到 LSPosed / 太极 / 应用转生。<b>Shizuku 不能 hook 微信</b>——' +
+           '必须先装其中一个框架，再在框架里启用本模块并勾选微信作用域，否则怎么点都不会生效。';
+  else if (!s.hookOk)
+    next = '<b>卡在第②步</b>：框架已装但模块还没挂到微信。打开框架 → 启用「步道智跑」→ 作用域勾微信 → 完全重启微信，再回本页。';
+  else next = '✓ 环境齐全，模块已挂到微信。回首页选教学楼 → 启动微信定位即可。';
+  var ns = document.getElementById('nextStep');
+  if (ns) ns.innerHTML = next;
   var st = document.getElementById('hookState');
   if (s.hookOk) {
     st.textContent = '✓ 模块已激活';

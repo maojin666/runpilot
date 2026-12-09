@@ -51,12 +51,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.11.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.13.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.11.apk
+adb install -r output/RunPilot-v3.13.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -68,7 +68,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.11 · versionCode 30 · 2026-12-09
+v3.13 · versionCode 32 · 2026-12-09
 
 ## 反馈
 

@@ -120,18 +120,23 @@ public class ActivationGuideActivity extends Activity {
         @JavascriptInterface
         public boolean isA11yOn() { return checkA11y(); }
 
-        /** 跳系统无障碍设置页，用户打开「步道智跑 · 自动激活助手」。 */
+        /** 跳系统无障碍设置页，用户打开「步道智跑 · 全自动助手」。 */
         @JavascriptInterface
         public void openA11ySettings() {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    try {
-                        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) {
-                        Toast.makeText(ActivationGuideActivity.this,
-                                "打不开无障碍设置，请到 设置 → 辅助功能 手动开启", Toast.LENGTH_LONG).show();
+                    // 优先直接跳到「本服务」详情页，省去在长列表里找；
+                    // 部分 ROM 不支持带 extra 的跳转，失败再退回列表页。
+                    boolean ok = AutoPilotHelper.openServiceDetail(ActivationGuideActivity.this);
+                    if (!ok) {
+                        try {
+                            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                        } catch (Exception e) {
+                            Toast.makeText(ActivationGuideActivity.this,
+                                    "打不开无障碍设置，请到 设置 → 辅助功能 手动开启", Toast.LENGTH_LONG).show();
+                        }
                     }
                 }
             });
@@ -142,9 +147,27 @@ public class ActivationGuideActivity extends Activity {
         public void startAuto(final String target) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
+                    // 关键修复：框架没装时不要空启动助手、也不要跳一个不存在的包，
+                    // 否则用户看到「助手已启动」却什么都不会发生（之前就是这样）。
+                    boolean framework = isInstalled("org.lsposed.manager")
+                            || isInstalled("com.taichiplus.taichi")
+                            || isInstalled("org.meowcat.edxposed.manager")
+                            || isInstalled("com.bbk.virtual")
+                            || isInstalled("com.example.virtual");
+                    if (!framework) {
+                        Toast.makeText(ActivationGuideActivity.this,
+                                "没检测到 LSPosed / 太极 框架。Shizuku 只是授权工具，不能 hook 微信。" +
+                                "请先获取并装好框架，再回来点这个按钮。", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (!checkA11y()) {
+                        Toast.makeText(ActivationGuideActivity.this,
+                                "无障碍助手还没开启。请先点「开启无障碍服务」并打开开关。",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     AutoPilotHelper.start(ActivationGuideActivity.this,
                             AutoActivateService.MODE_FRAMEWORK);
-                    // 记录目标，仅用于日志区分（服务本身按包名分派规则）
                     getSharedPreferences(AutoActivateService.PREFS, MODE_PRIVATE)
                             .edit()
                             .putString(AutoActivateService.KEY_TARGET, target)
