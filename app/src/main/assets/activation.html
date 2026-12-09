@@ -3,229 +3,238 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>一键激活 · 步道智跑</title>
+<title>微信定位 · 一键激活 · 步道智跑</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-         background: #F7F8FA; color: #101828; padding: 18px 16px 44px; line-height: 1.6; }
+         background: #F7F8FA; color: #101828; padding: 16px 16px 40px; line-height: 1.6; }
   .hero { background: linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
-          border-radius:16px; padding:20px 18px; margin-bottom:14px; }
-  .hero h1 { font-size:19px; font-weight:700; margin-bottom:6px; }
-  .hero p { font-size:12.5px; opacity:.94; }
-  .card { background:#fff; border:1px solid #EAECF0; border-radius:14px;
-          padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(16,24,40,.04); }
-  .card h2 { font-size:15px; font-weight:700; margin-bottom:12px; display:flex; align-items:center; gap:7px; }
-  .bigbtn { display:block; width:100%; padding:16px; border:none; border-radius:14px;
-         font-size:16px; font-weight:700; margin-top:4px; cursor:pointer;
+          border-radius:16px; padding:18px; margin-bottom:14px; }
+  .hero h1 { font-size:19px; font-weight:700; margin-bottom:5px; }
+  .hero p { font-size:12.5px; opacity:.95; }
+
+  .main { background:#fff; border:1px solid #EAECF0; border-radius:16px;
+          padding:18px; margin-bottom:14px; box-shadow:0 3px 12px rgba(16,24,40,.06); }
+  .main .tag { font-size:12px; color:#B54708; background:#FFF4E5;
+               display:inline-block; padding:3px 10px; border-radius:20px; font-weight:700; }
+  .main .tag.ok { color:#067647; background:#ECFDF3; }
+  .main h2 { font-size:18px; font-weight:800; margin:12px 0 6px; line-height:1.45; }
+  .main p { font-size:13px; color:#475467; margin-bottom:14px; }
+  .bigbtn { display:block; width:100%; padding:17px; border:none; border-radius:14px;
+         font-size:17px; font-weight:800; cursor:pointer;
          background:linear-gradient(135deg,#12B76A,#0E9F5E); color:#fff;
-         box-shadow:0 4px 14px rgba(18,183,106,.28); }
+         box-shadow:0 5px 16px rgba(18,183,106,.3); }
   .bigbtn:active { transform:scale(.985); }
+  .bigbtn.gray { background:#98A2B3; box-shadow:none; }
+
+  details { background:#fff; border:1px solid #EAECF0; border-radius:14px;
+            padding:0 16px; margin-bottom:12px; }
+  details summary { font-size:14px; font-weight:700; padding:14px 0; cursor:pointer;
+                    list-style:none; display:flex; align-items:center; justify-content:space-between; }
+  details summary::-webkit-details-marker { display:none; }
+  details summary:after { content:'▾'; color:#98A2B3; }
+  details[open] summary:after { content:'▴'; }
+  .dbody { padding-bottom:14px; }
+
   .row { display:flex; align-items:center; justify-content:space-between;
-         padding:9px 0; border-bottom:1px solid #F2F4F7; font-size:13px; }
+         padding:8px 0; border-bottom:1px solid #F2F4F7; font-size:13px; }
   .row:last-child { border-bottom:none; }
-  .row .lbl { color:#344054; display:flex; align-items:center; gap:6px; }
+  .row .lbl { color:#344054; }
   .badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:20px; white-space:nowrap; }
   .ok { background:#ECFDF3; color:#067647; }
   .no { background:#FEF3F2; color:#B42318; }
-  .btn { display:block; width:100%; padding:12px; border:none; border-radius:10px;
-         font-size:14px; font-weight:600; margin-top:9px; cursor:pointer; }
-  .btn-green { background:#12B76A; color:#fff; }
-  .btn-dark { background:#101828; color:#fff; }
-  .btn-line { background:#fff; color:#344054; border:1px solid #D0D5DD; }
-  .step { display:flex; gap:11px; padding:11px 0; border-bottom:1px dashed #EAECF0; }
+
+  .step { display:flex; gap:11px; padding:9px 0; border-bottom:1px dashed #EAECF0; }
   .step:last-child { border-bottom:none; }
   .num { flex:none; width:24px; height:24px; border-radius:50%; background:#12B76A;
          color:#fff; font-size:13px; font-weight:700; text-align:center; line-height:24px; }
   .step .txt { font-size:13px; color:#475467; }
   .step .txt b { color:#101828; }
+
   .note { background:#FFFAEB; border:1px solid #FEDF89; color:#7A5A00;
-          border-radius:10px; padding:11px 13px; font-size:12px; margin-top:12px; }
+          border-radius:10px; padding:11px 13px; font-size:12px; margin-top:10px; }
   .note-blue { background:#EFF8FF; border:1px solid #B2DDFF; color:#175CD3; }
-  .big { text-align:center; padding:8px 0; }
-  .big svg { width:74px; height:74px; }
-  .big .state { font-size:15px; font-weight:700; margin-top:6px; }
-  .mini { font-size:11.5px; color:#98A2B3; margin-top:4px; }
   input { width:100%; padding:11px; border:1px solid #D0D5DD; border-radius:9px; font-size:14px; }
-  /* 防风控状态卡 */
+  .btn { display:block; width:100%; padding:11px; border:none; border-radius:10px;
+         font-size:13.5px; font-weight:600; margin-top:9px; cursor:pointer; }
+  .btn-line { background:#fff; color:#344054; border:1px solid #D0D5DD; }
+  .btn-dark { background:#101828; color:#fff; }
   .shield { background:linear-gradient(135deg,#ECFDF3,#F0FDF6); border:1px solid #ABEFC6;
-            border-radius:14px; padding:14px 16px; margin-bottom:14px; }
-  .shield h3 { font-size:14px; color:#067647; font-weight:700; display:flex; align-items:center; gap:7px; }
-  .shield ul { list-style:none; margin-top:9px; }
-  .shield li { font-size:12px; color:#475467; padding:4px 0 4px 20px; position:relative; }
+            border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .shield h3 { font-size:13.5px; color:#067647; font-weight:700; }
+  .shield li { font-size:12px; color:#475467; padding:3px 0 3px 18px; position:relative; list-style:none; }
   .shield li:before { content:'✓'; position:absolute; left:0; color:#12B76A; font-weight:700; }
-  .flow { display:flex; align-items:center; gap:6px; margin:6px 0 2px; font-size:11.5px; color:#667085; flex-wrap:wrap; }
-  .flow .node { background:#F2F4F7; border-radius:8px; padding:6px 9px; color:#344054; }
-  .flow .node.on { background:#ECFDF3; color:#067647; font-weight:600; }
-  .flow .arrow { color:#98A2B3; }
-  .anti { margin-top:10px; font-size:11.5px; color:#475467; border-top:1px dashed #ABEFC6; padding-top:9px; }
+  pre { margin-top:8px; background:#F9FAFB; border:1px solid #EAECF0; border-radius:8px;
+        padding:9px; font-size:11px; line-height:1.5; color:#475467;
+        white-space:pre-wrap; word-break:break-all; max-height:220px; overflow:auto;
+        font-family:ui-monospace,Menlo,Consolas,monospace; }
 </style>
 </head>
 <body>
 
 <div class="hero">
-  <h1>一键激活 · 步道智跑</h1>
-  <p>先说清楚：<b>Shizuku 只做授权，不是 hook 框架</b>。要改微信定位，必须再装一个 Xposed 框架
-  （LSPosed / 太极），并把本模块勾上「微信」作用域。本页会实时告诉你卡在哪一步。</p>
+  <h1>微信定位 · 一键激活</h1>
+  <p>Shizuku 只是授权工具，<b>真正改微信定位必须靠 Xposed 框架</b>。这页只告诉你现在该点哪一个按钮。</p>
 </div>
 
-<div class="card">
-  <div class="big">
-    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="50" cy="50" r="46" fill="#ECFDF3"/>
-      <path d="M32 52 l12 12 l26 -28" fill="none" stroke="#12B76A" stroke-width="8"
-            stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <div class="state" id="hookState">检测中…</div>
-    <div class="mini">模块是否已真正挂到微信进程</div>
-  </div>
+<!-- 唯一需要你操作的地方：一步 + 一个按钮 -->
+<div class="main">
+  <span class="tag" id="stepTag">检测中</span>
+  <h2 id="mainTitle">正在检测环境…</h2>
+  <p id="mainDesc">稍等 1 秒</p>
+  <button class="bigbtn" id="mainBtn" onclick="doMain()">检测中…</button>
 </div>
 
 <div class="shield">
-  <h3>🛡 微信定位防风控（已内置）</h3>
+  <h3>🛡 防风控已内置（不用管）</h3>
   <ul>
-    <li>从真实位置平滑移动到教学楼，杜绝瞬移</li>
+    <li>真实位置平滑移动到教学楼，杜绝瞬移</li>
     <li>到达后坐标自然漂移，避免固定点</li>
-    <li>速度 / 精度 / 海拔 / 卫星数模拟真实 GPS</li>
+    <li>速度/精度/海拔/卫星数模拟真实 GPS</li>
     <li>清除 isFromMockProvider 等模拟标记</li>
+    <li>隐藏 Xposed/root/容器痕迹，防止判"外挂插件"</li>
   </ul>
-  <div class="flow">
-    <span class="node on">真实起点</span><span class="arrow">→</span>
-    <span class="node on">平滑移动</span><span class="arrow">→</span>
-    <span class="node on">自然漂移</span><span class="arrow">→</span>
-    <span class="node on">打卡</span>
-  </div>
-  <div class="anti">
-    🛡 <b>反外挂检测</b>：隐藏 Xposed / 容器 / root 痕迹——包扫描、反射查框架类、
-    堆栈帧、方法 native 标志、CLASSPATH、/proc/maps、调试标志全部伪装，防止再被判"外挂插件"。
-  </div>
 </div>
 
-<div class="card">
-  <h2>▍环境自检（自动刷新）</h2>
-  <div class="row" style="margin-top:8px"><span class="lbl">① Shizuku 授权层</span><span class="badge" id="b-shizuku">检测中</span></div>
-  <div class="row"><span class="lbl">② Xposed 框架（hook 微信必需）</span><span class="badge" id="b-lsposed">检测中</span></div>
-  <div class="row"><span class="lbl">③ 无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
-  <div class="row"><span class="lbl">④ 微信</span><span class="badge" id="b-wechat">检测中</span></div>
-  <div class="row"><span class="lbl">⑤ 本模块已挂到微信</span><span class="badge" id="b-hook">检测中</span></div>
-  <div class="row"><span class="lbl">步道乐跑</span><span class="badge" id="b-lepao">检测中</span></div>
-  <div class="row"><span class="lbl">乐跑模块已挂载</span><span class="badge" id="b-lepaohook">检测中</span></div>
-  <div class="mini" id="nextStep" style="margin-top:10px;background:#FFF4E5;color:#B54708;padding:10px;border-radius:8px;line-height:1.6">检测中…</div>
-  <button class="bigbtn" style="margin-top:10px" onclick="oneKey()">⚡ 安装 / 打开 Shizuku（授权层）</button>
-  <div class="mini" style="margin-top:6px;text-align:center">这一步只装授权工具，不能 hook 微信。hook 框架看下一步。</div>
-  <button class="btn btn-line" style="margin-top:8px" onclick="Guide.openUrl('lsposed')">获取 LSPosed 框架（需 root / 太极）</button>
-</div>
+<details>
+  <summary>跟着点：4 步清单（第一次用展开看）</summary>
+  <div class="dbody">
+    <div class="step"><div class="num">1</div><div class="txt">
+      <b>打开本机框架</b>：点上面的大按钮。VMOS 里就是桌面那个「Xposed Installer」；真机是 LSPosed/太极。
+      没装框架才会需要去装——这一步 App 替不了（Android 进程隔离）。
+    </div></div>
+    <div class="step"><div class="num">2</div><div class="txt">
+      <b>勾选模块</b>：框架里进「模块」→ 勾上「步道智跑」→ 作用域勾上<b>微信</b>（改微信定位）和<b>步道乐跑</b>。
+    </div></div>
+    <div class="step"><div class="num">3</div><div class="txt">
+      <b>重启微信</b>：把微信彻底杀掉重开（不是退到后台）。重启后模块才真正挂进微信进程。
+    </div></div>
+    <div class="step"><div class="num">4</div><div class="txt">
+      <b>回本页确认</b>：第⑤项「本模块已挂到微信」变绿就成功了，然后回首页选教学楼 → 启动微信定位。
+    </div></div>
+    <div class="note note-blue">
+      无障碍助手负责在框架界面帮你自动点按钮。如果它没动，用下面的「卡住了？输入屏幕文字 → 帮我点」。
+    </div>
+    <button class="btn btn-line" onclick="Guide.openA11ySettings()">开启无障碍服务</button>
+    <div style="display:flex;gap:8px;margin-top:9px">
+      <input id="clickWord" placeholder="卡住了？输入屏幕上的文字，如：模块">
+      <button class="btn btn-line" style="width:auto;margin:0;padding:11px 12px" onclick="Guide.clickText(document.getElementById('clickWord').value)">帮我点</button>
+    </div>
+    <button class="btn btn-line" onclick="Guide.stopAuto()">停止自动点击</button>
+    <div id="autoLog" style="margin-top:9px;background:#F9FAFB;border-radius:8px;padding:9px;font-size:11px;color:#475467;white-space:pre-wrap;max-height:90px;overflow:auto">暂无日志</div>
+  </div>
+</details>
 
-<div class="card">
-  <h2>▍激活向导（跟着点，一步步来）</h2>
-  <div class="step"><div class="num">1</div><div class="txt">
-    <b>装 hook 框架（关键）：</b>本模块要改微信定位，必须有 <b>LSPosed</b>（需 root + Magisk）或
-    <b>太极 · 阳 Deep</b>（免 root，但要先在太极里「创建应用」把微信安装到太极 container）。
-    没有这一步，后面全部无效——Shizuku 不能替代它。
-  </div></div>
-  <div class="step"><div class="num">2</div><div class="txt">
-    <b>框架里启用本模块：</b>打开框架 → 模块列表里勾选「步道智跑」→
-    作用域勾上<b>微信</b>（改微信定位）和<b>步道乐跑</b>（乐跑打卡）→ 按提示重启这两个 App。
-  </div></div>
-  <div class="step"><div class="num">3</div><div class="txt">
-    <b>开启无障碍：</b>点下面「开启无障碍服务」→ 打开「步道智跑 · 全自动助手」开关。
-    这一步只负责在框架界面帮你点按钮，不能替代框架本身。
-  </div></div>
-  <div class="step"><div class="num">4</div><div class="txt">
-    <b>（可选）Shizuku 授权：</b>只有用 Shizuku 相关框架时才需要。点「打开框架授权」→ 无线调试配对 → 启动。
-    <b>配对完不知道干啥是正常的</b>——它只是授权，不会自己弹微信界面。
-  </div></div>
-  <div class="step"><div class="num">5</div><div class="txt">
-    <b>回首页</b>选教学楼 → 启动微信定位 → 秒应打卡。环境自检第⑤项变绿才说明真的生效了。
-  </div></div>
-  <button class="btn btn-green" onclick="Guide.openA11ySettings()">开启无障碍服务</button>
-  <button class="btn btn-dark" onclick="Guide.openShizuku()">打开框架授权</button>
-  <button class="btn btn-line" onclick="Guide.startAuto('lsposed')">打开框架（助手辅助点击）</button>
-  <div style="display:flex;gap:8px;margin-top:9px">
-    <input id="clickWord" placeholder="卡住了？输入屏幕上的文字">
-    <button class="btn btn-line" style="width:auto;margin:0;padding:11px 14px" onclick="Guide.clickText(document.getElementById('clickWord').value)">帮我点</button>
+<details>
+  <summary>环境自检（7 项实时状态）</summary>
+  <div class="dbody">
+    <div class="row"><span class="lbl">① Shizuku 授权层</span><span class="badge" id="b-shizuku">检测中</span></div>
+    <div class="row"><span class="lbl">② Xposed 框架（hook 微信必需）</span><span class="badge" id="b-lsposed">检测中</span></div>
+    <div class="row"><span class="lbl">③ 无障碍助手</span><span class="badge" id="b-a11y">检测中</span></div>
+    <div class="row"><span class="lbl">④ 微信</span><span class="badge" id="b-wechat">检测中</span></div>
+    <div class="row"><span class="lbl">⑤ 本模块已挂到微信</span><span class="badge" id="b-hook">检测中</span></div>
+    <div class="row"><span class="lbl">步道乐跑</span><span class="badge" id="b-lepao">检测中</span></div>
+    <div class="row"><span class="lbl">乐跑模块已挂载</span><span class="badge" id="b-lepaohook">检测中</span></div>
+    <div class="note" id="nextStep" style="margin-top:10px">检测中…</div>
   </div>
-  <button class="btn btn-line" onclick="Guide.stopAuto()">停止自动点击</button>
-  <div id="autoLog" style="margin-top:10px;background:#F9FAFB;border-radius:8px;padding:9px;font-size:11px;color:#475467;white-space:pre-wrap;max-height:110px;overflow:auto">暂无日志</div>
-</div>
+</details>
 
-<div class="card">
-  <h2>▍说明（为什么还要点几下）</h2>
-  <div class="note note-blue">
-    一个 APK 能装好的是<b>授权工具 Shizuku</b> 和<b>本模块</b>。但 android 的进程隔离决定了：
-    要改微信进程里的定位，必须有 <b>Xposed 框架</b>（LSPosed / 太极 / 应用转生）把本模块注入微信。
-    这一步不能靠一个普通 APK 绕过——任何声称"只装一个 APK 就能改微信"的都是骗人的。
+<details>
+  <summary>诊断信息（出问题截图发我 QQ ***REDACTED***）</summary>
+  <div class="dbody">
+    <pre id="diag">加载中…</pre>
   </div>
-  <div class="note">
-    <b>你现在的状态</b>：手机上只有 Shizuku（已配对），没装 LSPosed，所以"启动模块 / 自动点击"都无从谈起。
-    正确顺序是 ① 装框架 → ② 框架里启用本模块并勾微信 → ③ 重启微信 → ④ 回本页确认第⑤项变绿。
-    Shizuku 配对完没反应<b>是正常的</b>，它本来就不负责拉起微信界面。
-    微信定位防风控（平滑移动 + 自然漂移 + 传感器仿真）已内置，框架到位后自动生效。
-  </div>
-</div>
+</details>
 
 <script>
+var S = {};
 function badge(id, on, yes, no) {
   var el = document.getElementById(id);
+  if (!el) return;
   el.textContent = on ? (yes||'已就绪') : (no||'未就绪');
   el.className = 'badge ' + (on ? 'ok' : 'no');
 }
-function oneKey() {
-  try { Guide.installShizuku(); } catch(e) { alert('安装失败:' + e); }
-  alert('注意：Shizuku 只是授权工具，不会 hook 微信。请再获取 LSPosed / 太极框架，并在框架里启用本模块、勾选微信作用域。');
+function frameworkOn(s) {
+  return !!(s.lsposed || s.taichi || s.appspace || s.xposedClassic);
 }
+// 计算"现在只需做这一件事"，主按钮直接执行它
 function render() {
-  var s;
-  try { s = JSON.parse(Guide.getStatus()); } catch(e) { s = {}; }
-  badge('b-shizuku', !!s.shizuku, '已安装', '未安装');
-  badge('b-lsposed', !!(s.lsposed||s.taichi||s.appspace), '已安装', '未安装');
-  badge('b-a11y', !!s.a11y, '已开启', '未开启');
-  badge('b-wechat', !!s.wechat, '已安装', '未安装');
-  badge('b-hook', !!s.hookOk, '已挂载', '未挂载');
-  badge('b-lepao', !!s.lepao, '已安装', '未安装');
-  badge('b-lepaohook', !!s.lepaoHookOk, '已挂载', '未挂载');
-  // 智能提示：按顺序找出卡住的那一步，直接告诉用户下一步做什么
-  var next;
-  if (!s.wechat) next = '微信未安装，先装微信。';
-  else if (!(s.lsposed||s.taichi||s.appspace))
-    next = '<b>卡在第①步</b>：没检测到 LSPosed / 太极 / 应用转生。<b>Shizuku 不能 hook 微信</b>——' +
-           '必须先装其中一个框架，再在框架里启用本模块并勾选微信作用域，否则怎么点都不会生效。';
-  else if (!s.hookOk)
-    next = '<b>卡在第②步</b>：框架已装但模块还没挂到微信。打开框架 → 启用「步道智跑」→ 作用域勾微信 → 完全重启微信，再回本页。';
-  else next = '✓ 环境齐全，模块已挂到微信。回首页选教学楼 → 启动微信定位即可。';
-  var ns = document.getElementById('nextStep');
-  if (ns) ns.innerHTML = next;
-  var st = document.getElementById('hookState');
-  if (s.hookOk) {
-    st.textContent = '✓ 模块已激活';
-    st.style.color = '#067647';
+  try { S = JSON.parse(Guide.getStatus()); } catch(e) { S = {}; }
+  var fw = frameworkOn(S);
+  badge('b-shizuku', !!S.shizuku, '已安装', '未安装');
+  badge('b-lsposed', fw, '已安装', '未安装');
+  badge('b-a11y', !!S.a11y, '已开启', '未开启');
+  badge('b-wechat', !!S.wechat, '已安装', '未安装');
+  badge('b-hook', !!S.hookOk, '已挂载', '未挂载');
+  badge('b-lepao', !!S.lepao, '已安装', '未安装');
+  badge('b-lepaohook', !!S.lepaoHookOk, '已挂载', '未挂载');
+
+  var tag = document.getElementById('stepTag');
+  var title = document.getElementById('mainTitle');
+  var desc = document.getElementById('mainDesc');
+  var btn = document.getElementById('mainBtn');
+  btn.className = 'bigbtn';
+
+  if (!S.wechat) {
+    tag.textContent = '第 1 步'; tag.className = 'tag';
+    title.textContent = '先装微信';
+    desc.textContent = '微信都没装，改定位无从谈起。装好微信再回来这页。';
+    btn.textContent = '去应用市场装微信';
+    btn._act = 'wechat';
+  } else if (!S.a11y) {
+    tag.textContent = '第 1 步'; tag.className = 'tag';
+    title.textContent = '先开无障碍（一次就好）';
+    desc.textContent = '助手靠它在框架界面帮你点按钮。点下面按钮，在列表里打开「步道智跑·全自动助手」。';
+    btn.textContent = '开启无障碍服务';
+    btn._act = 'a11y';
+  } else if (!fw) {
+    tag.textContent = '第 2 步'; tag.className = 'tag';
+    title.textContent = '还没装 hook 框架';
+    desc.textContent = '这是唯一必须装的东西：真机需 root 装 LSPosed/太极；VMOS 里用自带 Xposed Installer。Shizuku 代替不了它。';
+    btn.textContent = '查看怎么装框架';
+    btn._act = 'noframework';
+  } else if (!S.hookOk) {
+    tag.textContent = '就差这一步'; tag.className = 'tag';
+    title.textContent = '打开框架，勾选模块并重启微信';
+    desc.textContent = '点按钮直接打开本机框架 → 模块里勾「步道智跑」→ 作用域勾微信 → 彻底重启微信。回来第⑤项变绿就成功。';
+    btn.textContent = '打开本机 Xposed 框架';
+    btn._act = 'framework';
   } else {
-    st.textContent = '✗ 尚未挂到微信';
-    st.style.color = '#B42318';
+    tag.textContent = '已就绪'; tag.className = 'tag ok';
+    title.textContent = '✓ 模块已挂到微信，可以打卡了';
+    desc.textContent = '环境齐全。回首页选教学楼 → 启动微信定位即可。';
+    btn.textContent = '回首页开始打卡';
+    btn._act = 'home';
   }
+
+  var ns = document.getElementById('nextStep');
+  if (ns) {
+    if (!fw) ns.innerHTML = '<b>卡在框架</b>：没检测到 LSPosed / 太极 / 经典 Xposed。Shizuku 不能 hook 微信，必须先装一个 hook 框架。';
+    else if (!S.hookOk) ns.innerHTML = '<b>卡在挂载</b>：框架已装，但模块还没挂进微信。打开框架勾模块 + 微信作用域，重启微信。';
+    else ns.innerHTML = '✓ 环境齐全，模块已挂到微信。回首页选教学楼启动微信定位即可。';
+  }
+  try { document.getElementById('autoLog').textContent = Guide.getAutoLog() || '暂无日志'; } catch(e) {}
   try {
-    var log = Guide.getAutoLog();
-    document.getElementById('autoLog').textContent = log || '暂无日志';
-  } catch(e) {}
-  try {
-    var r = JSON.parse(Guide.getReceipts());
-    var txt = '';
+    var r = JSON.parse(Guide.getReceipts()), txt = '';
     if (r.lepaoDiag) txt += '【乐跑诊断】\n' + r.lepaoDiag + '\n';
     if (r.lepao) txt += '【乐跑回执】' + r.lepao + '\n';
     if (r.wechat) txt += '【微信回执】' + r.wechat + '\n';
-    document.getElementById('diag').textContent =
-      txt || '暂无。先在容器里打开一次「步道乐跑」，再回到本页。';
+    document.getElementById('diag').textContent = txt || '暂无。先在微信里定位打卡一次，再回本页。';
   } catch(e) {}
+}
+function doMain() {
+  var btn = document.getElementById('mainBtn');
+  var act = btn._act;
+  if (act === 'a11y') Guide.openA11ySettings();
+  else if (act === 'framework') Guide.openFramework();
+  else if (act === 'home') Guide.backHome();
+  else if (act === 'wechat') Guide.openUrl('coolapk');
+  else if (act === 'noframework') {
+    Guide.toast('真机：root 后装 LSPosed 或太极。VMOS：桌面打开「Xposed Installer」装框架。');
+  }
 }
 render();
 setInterval(render, 2500);
 </script>
-
-<div style="margin:0 16px 24px;">
-  <div style="font-weight:700;font-size:14px;color:#344054;">诊断信息</div>
-  <div style="font-size:12px;color:#667085;margin-top:4px;line-height:1.6;">
-    乐跑不出点时，把下面这段截图或复制发我 QQ ***REDACTED***，就能直接定位是「模块没挂上」还是「SDK 类没找到」。
-  </div>
-  <pre id="diag" style="margin-top:8px;background:#F9FAFB;border:1px solid #EAECF0;border-radius:10px;padding:10px;font-size:11px;line-height:1.55;color:#475467;white-space:pre-wrap;word-break:break-all;max-height:280px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;">加载中…</pre>
-</div>
 </body>
 </html>

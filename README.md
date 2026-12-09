@@ -81,7 +81,13 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.14 · versionCode 33 · 2026-12-09
+v3.15 · versionCode 34 · 2026-12-09
+
+**v3.15 更新（微信定位激活引导）**：
+- 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
+- 删除无用的「安装/打开 Shizuku」按钮（Shizuku 只是授权层，不能 hook 微信）和跳 GitHub 的「获取 LSPosed」按钮
+- 首页激活页极简化：只显示「现在该做的这一件事」+ 一个大按钮，一键打开本机已装框架；4 步清单、自检详情、诊断信息折叠收纳
+- 智能引导按「微信→无障碍→框架→勾选模块→重启微信→回首页」顺序给出当前唯一操作
 
 ## 反馈
 

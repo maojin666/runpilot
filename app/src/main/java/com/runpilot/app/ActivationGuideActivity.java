@@ -70,6 +70,12 @@ public class ActivationGuideActivity extends Activity {
                 o.put("taichi", isInstalled("com.taichiplus.taichi"));
                 o.put("appspace", isInstalled("com.bbk.virtual")
                         || isInstalled("com.example.virtual"));
+                // 经典 Xposed / VMOS 内置框架：VMOS 里装的是经典 Xposed Installer，
+                // 旧版只认 LSPosed/太极，导致误报"未安装"并把用户往 GitHub 赶。
+                o.put("xposedClassic", isInstalled("de.robv.android.xposed.installer")
+                        || isInstalled("org.meowcat.edxposed.manager")
+                        || isInstalled("io.va.exposed")
+                        || isInstalled("com.vmos.xposed"));
                 o.put("wechat", isInstalled("com.tencent.mm"));
                 o.put("lepao", isInstalled("com.lptiyu.tanke"));
                 o.put("shizuku", FrameworkInstaller.isInstalled(ActivationGuideActivity.this, FrameworkInstaller.SHIZUKU_PKG));
@@ -85,6 +91,48 @@ public class ActivationGuideActivity extends Activity {
 
         @JavascriptInterface
         public void openLsposed() { launch("org.lsposed.manager"); }
+
+        /**
+         * 一键打开本机已安装的 hook 框架（自动识别）。
+         * 经典 Xposed（VMOS 内置）/ LSPosed / 太极 / 应用转生，按优先级选第一个。
+         * 不再把用户扔到 GitHub 自己找。
+         */
+        @JavascriptInterface
+        public void openFramework() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    String[] candidates = {
+                            "de.robv.android.xposed.installer",   // 经典 Xposed / VMOS 内置
+                            "org.meowcat.edxposed.manager",       // EdXposed
+                            "org.lsposed.manager",                // LSPosed
+                            "com.taichiplus.taichi",              // 太极
+                            "io.va.exposed"                       // VirtualXposed
+                    };
+                    String found = null;
+                    for (String p : candidates) {
+                        if (isInstalled(p)) { found = p; break; }
+                    }
+                    if (found == null) {
+                        Toast.makeText(ActivationGuideActivity.this,
+                                "本机没检测到 hook 框架。VMOS 请打开桌面上的「Xposed Installer」；" +
+                                "真机需 root 后装 LSPosed 或太极。", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    launch(found);
+                    Toast.makeText(ActivationGuideActivity.this,
+                            "已打开框架，请到「模块」里勾选「步道智跑」→ 作用域勾微信 → 重启微信",
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        /** 返回首页。 */
+        @JavascriptInterface
+        public void backHome() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { finish(); }
+            });
+        }
 
         /**
          * 把进程侧回执原样吐给页面。

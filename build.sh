@@ -9,7 +9,7 @@ export JAVA_HOME="${JAVA_HOME:-/d/AndroidStudio/jbr}"
 export PATH="$JAVA_HOME/bin:$PATH"
 
 BUILD="$PROJ/build"
-OUT_APK="$PROJ/output/RunPilot-v3.14.apk"
+OUT_APK="$PROJ/output/RunPilot-v3.15.apk"
 KEYSTORE="${RUNPILOT_KEYSTORE:-$PROJ/signing/runpilot-release.jks}"
 KS_ALIAS="${RUNPILOT_KEY_ALIAS:-runpilot}"
 KS_PASS="${RUNPILOT_KEY_PASS:-}"
@@ -46,8 +46,8 @@ echo "[1/7] 编译资源..."
   -R "$BUILD/res.zip" \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 33 \
-  --version-name 3.14 \
+  --version-code 34 \
+  --version-name 3.15 \
   --auto-add-overlay
 
 echo "[2/7] 生成源文件列表（业务代码 + Xposed 编译期桩）..."
