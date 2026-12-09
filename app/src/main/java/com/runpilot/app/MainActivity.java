@@ -533,7 +533,11 @@ public class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
+        // VMOS 等虚拟容器的窗口合成不吃主题 windowBackground，必须给根布局显式设不透明底色，
+        // 否则卡片之间会透出后面桌面的内容（用户实测截图已确认）。
+        scroll.setBackgroundColor(Color.parseColor("#F5F7FA"));
         LinearLayout root = new LinearLayout(this);
+        root.setBackgroundColor(Color.parseColor("#F5F7FA"));
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(20), dp(18), dp(28));
 
@@ -655,7 +659,7 @@ public class MainActivity extends Activity {
         autoCard.addView(autoPilotText);
 
         autoPilotMainButton = button("① 开启无障碍（只需一次）",
-                Color.parseColor("#FEF3F2"), Color.parseColor("#B42318"), R.drawable.ic_check);
+                Color.parseColor("#12B76A"), Color.WHITE, R.drawable.ic_check);
         LinearLayout.LayoutParams apLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         apLp.topMargin = dp(10);
@@ -666,7 +670,7 @@ public class MainActivity extends Activity {
         autoCard.addView(autoPilotMainButton);
 
         Button autoRunButton = button("② 一键全自动（安装 + 授权 + 开始跑步）",
-                Color.parseColor("#EFF8F3"), Color.parseColor("#0E9F5E"), R.drawable.ic_check);
+                Color.parseColor("#0E9F5E"), Color.WHITE, R.drawable.ic_play);
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         arLp.topMargin = dp(8);
@@ -677,7 +681,7 @@ public class MainActivity extends Activity {
         autoCard.addView(autoRunButton);
 
         Button autoFrameButton = button("③ 自动挂模块（太极 / Xposed 界面）",
-                Color.parseColor("#EFF8FF"), Color.parseColor("#175CD3"), R.drawable.ic_check);
+                Color.parseColor("#F2F4F7"), Color.parseColor("#344054"), R.drawable.ic_check);
         LinearLayout.LayoutParams afLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         afLp.topMargin = dp(8);
@@ -688,7 +692,7 @@ public class MainActivity extends Activity {
         autoCard.addView(autoFrameButton);
 
         Button vmosButton = button("获取 VMOS Pro（打开下载页）",
-                Color.parseColor("#F4F3FF"), Color.parseColor("#5925DC"), R.drawable.ic_map);
+                Color.parseColor("#F2F4F7"), Color.parseColor("#344054"), R.drawable.ic_map);
         LinearLayout.LayoutParams vm_ = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         vm_.topMargin = dp(8);
@@ -1241,7 +1245,7 @@ public class MainActivity extends Activity {
         }
         sb.append(running || setup ? "● 全自动：正在接管" : "○ 全自动：待机");
         autoPilotText.setText(sb.toString());
-        autoPilotText.setTextColor(Color.parseColor(acc ? "#067647" : "#B42318"));
+        autoPilotText.setTextColor(Color.parseColor("#475467"));
 
         if (autoPilotMainButton != null) {
             autoPilotMainButton.setText(acc ? "✓ 无障碍已就绪 · 点此自动开全部权限"

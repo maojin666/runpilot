@@ -81,13 +81,19 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.16 · versionCode 35 · 2026-12-09
+v3.17 · versionCode 36 · 2026-12-09
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
 - 删除无用的「安装/打开 Shizuku」按钮（Shizuku 只是授权层，不能 hook 微信）和跳 GitHub 的「获取 LSPosed」按钮
 - 首页激活页极简化：只显示「现在该做的这一件事」+ 一个大按钮，一键打开本机已装框架；4 步清单、自检详情、诊断信息折叠收纳
 - 智能引导按「微信→无障碍→框架→勾选模块→重启微信→回首页」顺序给出当前唯一操作
+
+**v3.17 更新（VMOS 兼容 + UI + 西田微调）**：
+- 修复 VMOS 虚拟机里首页/教程/画路线页窗口背景透明穿透（卡片间透出桌面的问题）：给根布局与 WebView 显式设不透明底色
+- 首页 UI 重排：状态区精简（去掉冗长的环境提示），按钮统一为「主操作实心绿 + 次要灰」两级配色
+- 画路线页内置西田/南田路线新增「对齐操场」微调条（↑↓←→ 平移、放大/缩小、复位），对着卫星图把圈对准内道后保存，解决"西田出圈"
+- 微信定位全流程代码复核：配置写入→状态源→Xposed 替换 Location/TencentLocation→回执链路完整；微信打卡仍需 Xposed 框架加载模块（VMOS 自带 Xposed Installer）
 
 ## 反馈
 

@@ -73,6 +73,16 @@
     <button id="btnNantian" class="preset">📍 南田内道</button>
     <button id="btnPresetHelp" class="preset help">? 内道说明</button>
   </div>
+  <div id="nudge" style="display:none;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;">
+    <span style="font-size:12px;color:#667085;">对齐操场（每次约2米）：</span>
+    <button type="button" data-nudge="up">↑</button>
+    <button type="button" data-nudge="down">↓</button>
+    <button type="button" data-nudge="left">←</button>
+    <button type="button" data-nudge="right">→</button>
+    <button type="button" data-nudge="shrink">缩小</button>
+    <button type="button" data-nudge="grow">放大</button>
+    <button type="button" data-nudge="reset">复位</button>
+  </div>
   <div id="readout">正在获取定位…</div>
 </div>
 
@@ -305,6 +315,7 @@
   // 内置路线（西田/南田标准内道）：GCJ-02 点列，加载后可直接保存
   var builtin = null;
   var activePreset = null;
+  var presetOrigin = null;   // 预设路线原始点，供平移/缩放复位
   try{ builtin = JSON.parse(bridge ? bridge.getBuiltinRoutes() : '{}'); }catch(e){}
 
   function loadPreset(id){
@@ -320,6 +331,8 @@
     map.fitBounds(poly.getBounds(), {padding:[70,70], maxZoom:19});
     update();
     activePreset = id;
+    presetOrigin = r.gcj.map(function(p){ return [p[0], p[1]]; });
+    document.getElementById('nudge').style.display = 'flex';
     document.getElementById('btnXitian').classList.toggle('on', id === 'xitian');
     document.getElementById('btnNantian').classList.toggle('on', id === 'nantian');
     document.getElementById('hint').innerHTML =
@@ -383,10 +396,39 @@
     document.getElementById('hint').innerHTML =
       '<b>内道说明：</b>内置路线按标准 400m 田径场第 1 道跑进线生成（弯道半径 36.8m、直道 84.39m，每圈约 400m）。' +
       '西田中心 26.029607,119.206；南田中心 26.022389,119.215846（高德坐标）。' +
-      '已自动转 WGS84 注入；若现场需微调，可切卫星图对照后手绘覆盖。';
+      '已自动转 WGS84 注入。若内置圈和操场边界没对齐（出圈/压线），切「卫星图」后用下方' +
+      '「对齐操场」的 ↑↓←→ 平移、缩小/放大 微调，对准内道后点「保存路线」即可。';
   };
 
+  // ---- 内置路线微调：整体平移/缩放，对齐操场卫星图（解决"圈出圈"）----
+  function applyNudge(kind){
+    if(!activePreset || !presetOrigin){ return; }
+    // 2 米对应的经纬度（GCJ-02 下近似即可，仅用于视觉微调）
+    var dLat = 2/111320, dLng = 2/(111320*Math.cos(presetOrigin[0][0]*Math.PI/180));
+    var c = presetOrigin[0];
+    var scale = 1;
+    if(kind==='shrink') scale = 0.96;
+    if(kind==='grow') scale = 1.04;
+    points = presetOrigin.map(function(p){
+      var lat = c[0] + (p[0]-c[0])*scale, lng = c[1] + (p[1]-c[1])*scale;
+      if(kind==='up')    lat += dLat;
+      if(kind==='down')  lat -= dLat;
+      if(kind==='left')  lng -= dLng;
+      if(kind==='right') lng += dLng;
+      return [lat, lng];
+    });
+    poly.setLatLngs(points);
+    update();
+  }
+  var nudgeBtns = document.querySelectorAll('#nudge button[data-nudge]');
+  for(var ni=0; ni<nudgeBtns.length; ni++){
+    (function(b){
+      b.onclick = function(){ applyNudge(b.getAttribute('data-nudge')); };
+    })(nudgeBtns[ni]);
+  }
+
   document.getElementById('btnDraw').onclick = function(){ activePreset = null;
+    document.getElementById('nudge').style.display = 'none';
     if(recording){ if(bridge.stopCapture) bridge.stopCapture(); setRecording(false); }
     document.getElementById('btnXitian').classList.remove('on');
     document.getElementById('btnNantian').classList.remove('on'); setMode('draw'); };

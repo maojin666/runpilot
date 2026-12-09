@@ -74,8 +74,7 @@ public final class EnvProbe {
         if (inVirtualMachine(ctx)) {
             return "✓ 环境：虚拟机内（正常 —— 助手就该装在这里面）\n";
         }
-        return "· 环境：未识别到虚拟机特征\n"
-                + "  若你确实在 VMOS / 光速里，点下面「环境识别不对？」修正一次即可\n";
+        return "· 环境：真机\n";
     }
 
     /** 兼容旧调用。 */

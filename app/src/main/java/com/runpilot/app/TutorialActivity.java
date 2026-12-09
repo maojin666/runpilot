@@ -20,6 +20,8 @@ public class TutorialActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
+        // VMOS 窗口合成不吃主题背景，显式设不透明底色避免穿透
+        web.setBackgroundColor(android.graphics.Color.parseColor("#F7F8FA"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
