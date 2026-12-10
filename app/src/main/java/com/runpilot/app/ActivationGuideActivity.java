@@ -56,7 +56,9 @@ public class ActivationGuideActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
 
-        web.loadUrl("file:///android_asset/activation.html");
+        web.loadUrl(HotAssets.webUrl(this, "activation.html"));
+        // v3.21：进入页面时后台检查在线资源，命中热更缓存则下次打开生效
+        HotAssets.refreshAsync(this);
     }
 
     /** 供网页调用的桥：只暴露getter与跳转，不覆盖页面里的 JS 对象。 */
@@ -78,7 +80,6 @@ public class ActivationGuideActivity extends Activity {
                         || isInstalled("com.vmos.xposed"));
                 o.put("wechat", isInstalled("com.tencent.mm"));
                 o.put("lepao", isInstalled("com.lptiyu.tanke"));
-                o.put("shizuku", FrameworkInstaller.isInstalled(ActivationGuideActivity.this, FrameworkInstaller.SHIZUKU_PKG));
                 o.put("a11y", checkA11y());
                 o.put("hookOk", hookReceiptValid("runpilot_wechat_hook.ok"));
                 o.put("lepaoHookOk", hookReceiptValid("runpilot_lepao_hook.ok"));
@@ -204,8 +205,8 @@ public class ActivationGuideActivity extends Activity {
                             || isInstalled("com.example.virtual");
                     if (!framework) {
                         Toast.makeText(ActivationGuideActivity.this,
-                                "没检测到 LSPosed / 太极 框架。Shizuku 只是授权工具，不能 hook 微信。" +
-                                "请先获取并装好框架，再回来点这个按钮。", Toast.LENGTH_LONG).show();
+                                "没检测到 Xposed 框架（LSPosed / 太极 / VMOS 内置 Xposed）。" +
+                                "请先装好框架并启用模块，再回来点这个按钮。", Toast.LENGTH_LONG).show();
                         return;
                     }
                     if (!checkA11y()) {
@@ -258,43 +259,6 @@ public class ActivationGuideActivity extends Activity {
                     .getString(AutoActivateService.KEY_LOG, "");
         }
 
-        /** 一键安装内置的 Shizuku（从 assets 提取，拉起系统安装界面）。 */
-        @JavascriptInterface
-        public void installShizuku() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (FrameworkInstaller.isInstalled(ActivationGuideActivity.this,
-                            FrameworkInstaller.SHIZUKU_PKG)) {
-                        toast("Shizuku 已安装，将打开发授权引导");
-                        FrameworkInstaller.openShizuku(ActivationGuideActivity.this);
-                        return;
-                    }
-                    try {
-                        FrameworkInstaller.installShizuku(ActivationGuideActivity.this);
-                        toast("已拉起安装界面，请在系统弹窗点「安装」");
-                    } catch (Exception e) {
-                        toast("安装失败：" + e.getMessage());
-                    }
-                }
-            });
-        }
-
-        /** 打开 Shizuku 授权引导。 */
-        @JavascriptInterface
-        public void openShizuku() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (FrameworkInstaller.isInstalled(ActivationGuideActivity.this,
-                            FrameworkInstaller.SHIZUKU_PKG)) {
-                        FrameworkInstaller.openShizuku(ActivationGuideActivity.this);
-                    } else {
-                        Toast.makeText(ActivationGuideActivity.this,
-                                "Shizuku 未安装，请先点「一键安装 Shizuku」", Toast.LENGTH_SHORT).show();
-                    }
-                }
-            });
-        }
-
         /** 一键打开免 root 框架官网 / 下载搜索页。 */
         @JavascriptInterface
         public void openUrl(final String key) {
@@ -302,7 +266,6 @@ public class ActivationGuideActivity extends Activity {
             if ("lsposed".equals(key)) url = "https://github.com/LSPosed/LSPosed";
             else if ("taichi".equals(key)) url = "https://github.com/liuzhengyang1996/taichi";
             else if ("appspace".equals(key)) url = "https://www.coolapk.com/search/%E5%BA%94%E7%94%A8%E8%BD%AC%E7%94%9F";
-            else if ("shizuku".equals(key)) url = "https://github.com/RikkaApps/Shizuku";
             else if ("coolapk".equals(key)) url = "https://www.coolapk.com/search/%E5%A4%AA%E6%9E%81";
             if (url == null) return;
             final String targetUrl = url;
@@ -324,7 +287,7 @@ public class ActivationGuideActivity extends Activity {
         public void refresh() {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    web.loadUrl("file:///android_asset/activation.html");
+                    web.loadUrl(HotAssets.webUrl(ActivationGuideActivity.this, "activation.html"));
                 }
             });
         }

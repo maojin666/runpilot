@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "note": "RunPilot H5/JSON 热更新清单。改了哪个文件就把对应版本 +1，客户端下次启动自动拉取。only-increment: 版本只增不减。",
+  "app_min_version": "3.21",
+  "versions": {
+    "activation.html": 1,
+    "guide.html": 1,
+    "map.html": 1,
+    "tutorial.html": 1,
+    "builtin_routes.json": 1,
+    "campus_places.json": 1,
+    "leaflet.css": 1,
+    "leaflet.js": 1
+  }
+}

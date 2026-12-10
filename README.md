@@ -44,9 +44,20 @@ signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 远程代操作/                             ADB 一键脚本（二进制工具不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-一键上传到GitHub.bat                    Windows 下一键建仓并上传（会提示输入 PAT）
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.21）
 *.md                                  使用与适配文档
 ```
+
+## 在线热更新（v3.21+）
+
+原生注入逻辑（定位/无障碍/Xposed）必须随 APK 走，但页面与数据可在线更新，
+改引导文案、地图、内置路线、教学楼坐标**不用重装 APK**：
+
+- App 启动后台静默拉取 `assets/hot_manifest.json`，版本变化才下载对应文件；
+- 下载内容存本地私有目录，WebView 与 JSON 读取统一走 `HotAssets`，断网自动回落内置 assets；
+- 默认源 GitHub raw，备用 jsDelivr CDN；App 自检卡片可手动「检查在线更新」。
+
+维护方法：改完某个 H5/JSON 后，把 `hot_manifest.json` 里对应版本 +1 并同步仓库即可。
 
 ## 构建
 
@@ -64,12 +75,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.13.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.21.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.13.apk
+adb install -r output/RunPilot-v3.21.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow

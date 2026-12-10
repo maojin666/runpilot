@@ -71,7 +71,8 @@ public class DrawRouteActivity extends Activity implements LocationListener {
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Bridge(), "RunPilot");
         setContentView(web);
-        web.loadUrl("file:///android_asset/map.html");
+        web.loadUrl(HotAssets.webUrl(this, "map.html"));
+        HotAssets.refreshAsync(this);
     }
 
     @Override
@@ -209,15 +210,21 @@ public class DrawRouteActivity extends Activity implements LocationListener {
         @JavascriptInterface
         public String getBuiltinRoutes() {
             String json = null;
+            // v3.21：优先读在线热更缓存，回落内置 assets
             try {
-                java.io.InputStream in = getAssets().open("builtin_routes.json");
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-                in.close();
-                json = bos.toString("UTF-8");
-            } catch (Exception ignored) { }
+                json = HotAssets.readText(DrawRouteActivity.this, "builtin_routes.json");
+            } catch (Throwable ignored) { }
+            if (json == null || json.trim().isEmpty()) {
+                try {
+                    java.io.InputStream in = getAssets().open("builtin_routes.json");
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                    in.close();
+                    json = bos.toString("UTF-8");
+                } catch (Exception ignored) { }
+            }
             return json == null ? "{}" : json;
         }
 

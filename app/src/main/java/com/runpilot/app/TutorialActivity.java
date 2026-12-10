@@ -32,7 +32,8 @@ public class TutorialActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Bridge(), "Native");
         setContentView(web);
-        web.loadUrl("file:///android_asset/tutorial.html");
+        web.loadUrl(HotAssets.webUrl(this, "tutorial.html"));
+        HotAssets.refreshAsync(this);
     }
 
     @Override

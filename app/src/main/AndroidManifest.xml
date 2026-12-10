@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.runpilot.app"
-    android:versionCode="37"
-    android:versionName="3.18">
+    android:versionCode="40"
+    android:versionName="3.21">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
 
@@ -16,8 +16,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 内置 Shizuku 需要拉起安装界面；Android 8+ 没有这条会直接被系统拒绝 -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
         Android 11+ 包可见性：不声明这里，targetSdk 30+ 的应用对其它 App 的
@@ -27,7 +25,6 @@
     <queries>
         <package android:name="com.lptiyu.tanke" />
         <package android:name="com.tencent.mm" />
-        <package android:name="moe.shizuku.privileged.api" />
         <package android:name="org.lsposed.manager" />
         <package android:name="org.meowcat.edxposed.manager" />
         <package android:name="com.taichiplus.taichi" />
@@ -37,10 +34,6 @@
         <package android:name="com.vmos.pro" />
         <package android:name="com.vmos.app" />
         <package android:name="com.vmos.glb" />
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:mimeType="application/vnd.android.package-archive" />
-        </intent>
     </queries>
 
     <application
@@ -54,7 +47,7 @@
 
         <!-- 声明为 Xposed 模块，供太极/应用转生等免 root 容器识别 -->
         <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="步道智跑 · 轨迹模拟 + 配速闭环校准 + 微信秒应极简定位 + 全机型路径适配 + 通用搜索法 + 崩溃安全模式 · 步道智跑 · 福师大本校步道乐跑 + 微信定位打卡配套 · 激活自检适配 VMOS 经典 Xposed + 极简一键引导（v3.18）" />
+        <meta-data android:name="xposeddescription" android:value="步道智跑 · 轨迹模拟 + 配速闭环校准 + 微信秒应极简定位 + 全机型路径适配 + 通用搜索法 + 崩溃安全模式 · 步道智跑 · 福师大本校步道乐跑 + 微信定位打卡配套 · 激活自检适配 VMOS 经典 Xposed + 极简一键引导（v3.20）" />
         <meta-data android:name="xposedminversion" android:value="82" />
 
         <activity
@@ -72,13 +65,6 @@
             android:name=".RunService"
             android:exported="false"
             android:foregroundServiceType="location" />
-
-        <!-- 内置框架 APK 的安装Provider（Android 7+ 安装必须 content://） -->
-        <provider
-            android:name=".ApkProvider"
-            android:authorities="com.runpilot.app.apkprovider"
-            android:exported="true"
-            android:grantUriPermissions="true" />
 
         <!-- 无障碍自动激活助手：帮用户在容器里自动点按钮，不读取聊天内容 -->
         <service

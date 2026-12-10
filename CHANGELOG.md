@@ -1,0 +1,204 @@
+# 步道智跑 RunPilot · 版本演进与开发过程
+
+> 记录从 v1.0 到 v3.21 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 既作为开发档案，也方便回看某个决策为什么这么定。
+
+---
+
+## 版本总览
+
+| 版本 | 主题 | 关键变化 |
+|---|---|---|
+| v1.0–v1.4 | 从零到可用 | 原生模拟位置、首次引导、地图画路线、图文教程、按品牌适配 |
+| v1.5–v1.7 | 轨迹真实化 | 变速配速模型、Logo/签名、内置福师大西田/南田跑道 |
+| v1.8–v2.0 | 双入口 + 微信定位 | Xposed 模块、微信静态定点、教学楼预设、激活自检页 |
+| v2.1–v2.6 | 自动化与风控 | 无障碍自动点击、单 APK 内置框架、防风控、传感器与设备指纹仿真 |
+| v2.7–v2.8 | 乐跑 hook 修复 | 高德 mock 判定修复、定位开关层修复 |
+| v3.0–v3.6 | 真包逆向 + 免框架路线 | 逆向乐跑 4.3.3、注入可自证、VMOS 全自动、真机免框架跑通 |
+| v3.7–v3.14 | 轨迹质量 + 开源 | 抖动/预热、权限简化、GitHub 开源、项目定位为福师大服务 |
+| v3.15–v3.20 | 微信激活体验 | 经典 Xposed 识别、5 步向导、VMOS 背景修复、即时到位、去报毒 |
+| **v3.21** | **在线热更新 + 兼容性预判** | **H5/JSON 在线拉取、App 内更新入口、按 Android 版本预判真机可行性** |
+
+---
+
+## 第一阶段：从零到可用（v1.0 – v1.4）
+
+### v1.0 — 最小可用原型
+- **起点**：用户给了两个参考 APK（`参考应用Av3.1`、`参考应用B.1`），要一个能落地的安卓软件。
+- **做法**：用本机 Android SDK（aapt2 + javac + d8 + zipalign + apksigner）直接打包，不依赖 Gradle。
+- **产物**：`RunPilot-v1.0.apk`（约 25KB），minSdk 24 / targetSdk 35，v2/v3 签名通过。
+
+### v1.1 — 首次配置引导
+- **反馈**：首次配置步骤需要提示页。
+- **改动**：新增 `GuideActivity` 启动入口，四步引导（开发者选项 / 选模拟位置应用 / 权限 / 启动），一键跳系统设置；`guide_done_v1` 控制只弹一次。
+
+### v1.2 — 地图画路线 + 内置教程
+- **反馈**：要地图手绘曲线 + 完整教程，位置可按所在地设置。
+- **改动**：内置 Leaflet 1.9.4 + 高德瓦片的 `map.html`（画曲线/撤销/清空/定位/抽稀）；`DrawRouteActivity`（JS 桥）；`GeoUtils`（GCJ-02 ↔ WGS84，往返误差 0）；`TutorialActivity`（9 章教程）。
+
+### v1.3 — 图文教程 + 视觉
+- **反馈**：教程要图示、要美观。
+- **改动**：`guide.html` / `tutorial.html` 改为 WebView 图文页，内嵌 SVG 插画；首页加绿色渐变 hero 卡、9 个 VectorDrawable 图标。
+
+### v1.4 — 地图精细度 + 状态自检
+- **反馈**：地图不够精细、权限引导不直观。
+- **改动**：`DrawRouteActivity` 用 `LocationListener` 实时定位显示蓝点；`map.html` 加标准/卫星底图、20 级缩放、比例尺、双坐标系读数、精准加点；`GuideActivity.getStatus()` 用临时 `runpilot_probe` provider 实测模拟位置授权。
+
+---
+
+## 第二阶段：轨迹真实化（v1.5 – v1.7）
+
+### v1.5 — 变速配速模型
+- **反馈**：速度要真实、不要匀速。
+- **改动**：新增 `PaceModel`，四档（恒定/轻微变速/真实变速/间歇跑）；起步 12 秒 55%→100%、巡航随机游走 ±16%、弯道减速最多 30%、终点前 70 米收速；实测平均配速误差约 ±3%。
+
+### v1.6 — Logo / 封面 / 正式签名
+- **改动**：`tools/make_logo.py` 自绘绿色渐变跑道 + 定位针 Logo，5 档 mipmap + 自适应图标；正式 keystore `runpilot-release.jks`（RSA 2048，v1/v2/v3 签名）。
+- **注意**：v1.6 与 v1.0–v1.5 debug 签名不兼容，升级需先卸载旧版。
+
+### v1.7 — 内置福师大跑道
+- **改动**：`tools/make_tracks.py` 按标准 400m 田径场第 1 道生成西田/南田内道（中心来自腾讯地图 POI，GCJ-02）；`BuiltinRoutes.java`（WGS84 注入）+ `assets/builtin_routes.json`（GCJ-02 预览）；地图和首页加一键载入。
+
+---
+
+## 第三阶段：双入口 + 微信定位（v1.8 – v2.0）
+
+### v1.8 — 内置 Xposed 模块
+- **诊断**：逆向发现 `参考应用A`/`参考应用B` 都是 Xposed 模块（hook `isFromMockProvider`），会被乐跑识破；乐跑包名 `com.lptiyu.tanke`。
+- **改动**：双入口——保留 UI 配置端，同时内置 Xposed 模块：`ModuleEntry`（hook 乐跑进程洗白 mock + 接管定位 getter）、`TrackState`（共享 JSON 按墙钟推进）、`TrackConfig`。Xposed 桩类编译后物理移出 dex，符合模块标准形态。
+
+### v1.9 — 微信静态定点源
+- **改动**：`LocSource` 接口分离乐跑动态轨迹与微信静态定点；`WechatState` / `WechatConfig`；`ModuleEntry` 扩为双目标（乐跑 + 微信，含腾讯 TencentLocation GCJ-02 反转换）；首页加微信定位卡片。
+
+### v2.0 — 教学楼预设 + 一个 APK
+- **反馈**：要教学楼位置预设、一个 APK 处理全部。
+- **改动**：`assets/campus_places.json`（15 个预设，6 个实测锚点）；微信对话框教学楼网格；hook 成功回执文件；`ActivationGuideActivity` + `activation.html` 激活自检页。
+
+---
+
+## 第四阶段：自动化与风控（v2.1 – v2.6）
+
+### v2.1 — 无障碍自动点击
+- **反馈**：容器勾选麻烦，要无障碍帮点。
+- **改动**：`AutoActivateService`（AccessibilityService，关键词序列自动点击、日志落盘）；activation.html 加无障碍卡片与框架官网卡片。
+
+### v2.2 — 单 APK 内置框架
+- **反馈**：就一个 APK 处理全部。
+- **诊断**：LSPosed 只有 root zip、太极停更，唯一稳定源是 Shizuku（2.5MB）。
+- **改动**：内置 `shizuku.apk`；`FrameworkInstaller` + `ApkProvider`（content:// 安装）。
+- **边界（如实告知）**：系统安装确认、无障碍开关无法代点；hook 微信必须借框架。
+
+### v2.3 — 微信防风控
+- **诊断**：老版瞬移 + 坐标恒定，是风控识别假定位的典型特征。
+- **改动**：重写 `WechatState` 渐进移动（smoothstep 缓动 + 到位微抖动 + speed/精度/海拔动态）；`ModuleEntry` 清 mock extras、伪造卫星数、伪装 mock_location 设置项。
+
+### v2.4 — 反外挂
+- **做法**：WebSearch 研究微信真实检测清单（mock 标记、包扫描、Xposed 特征、堆栈、maps、签名/Dex、设备指纹）。
+- **改动**：`WechatAntiDetect` 覆盖客户端可根治的全部检测点。
+- **边界**：so 层直接读 maps、签名/Dex 完整性、服务端设备指纹关联过不了，需定制框架或云手机。
+
+### v2.5 — 传感器行为仿真
+- **改动**：`SensorSpoof` hook `SensorManager.registerListener`，按速度生成步态相位，改写加速度计/陀螺仪等运动传感器，用动态代理包裹监听器。
+
+### v2.6 — 可选设备指纹
+- **改动**：`DeviceFingerprint`（仅微信进程、**默认关闭**——账号本就在该真机时改 IMEI 反而制造风控）；由 seed 经 SHA-256 稳定派生 IMEI/Android ID/MAC。修复 `Build.getSerial` 双重 hook 冲突、SplashActivity 版本号硬编码。
+
+---
+
+## 第五阶段：乐跑 hook 修复（v2.7 – v2.8）
+
+### v2.7 — 乐跑 hook 失效
+- **反馈**：截图 GPS 信号弱 / 蓝点在真实位置 / 0 公里。
+- **改动**：修复乐跑 hook 链，补 `isMock` 等新 API。
+
+### v2.8 — 定位开关层
+- **改动**：修复定位开关判定层，versionCode 18。
+
+---
+
+## 第六阶段：真包逆向 + 免框架路线（v3.0 – v3.6）
+
+### v3.0 — 静态分析真包
+- **做法**：分析应用宝官方包 `com.lptiyu.tanke` v4.3.3（127MB），确认高德定位 SDK 与反 mock 行为。
+
+### v3.1 — 注入可自证
+- **反馈**：乐跑仍 0.00 + 蓝点在真实位置。
+- **改动**：把「注入有没有生效」做成自检回读（写入坐标 → 回读 → 偏差对比）；补 `ACCESS_BACKGROUND_LOCATION`。
+
+### v3.2 — 补 `isMock` hook
+- **改动**：高德 10.x 优先调 `isMock`（API31 新名），v3.1 漏了；补齐全套 Location getter。
+
+### v3.3 — VMOS Pro + 无障碍全自动
+
+### v3.4 — 修卡顿 + 无障碍授权链
+- **诊断**：v3.4 自己引入的主线程卡顿（6 条 su 连跑最坏卡 7 秒）。
+- **改动**：改后台线程授权 + 回主线程 Toast。
+
+### v3.5 — 全量审查
+
+### v3.6 — 真机免框架跑通
+- **结论**：Redmi K40 / Android 13 真机**不用 root/框架**也能跑——靠 Android 原生「模拟位置信息应用」机制 + 无障碍自动拉起。`dumpsys location` 出现 `26.051305,119.200794 mock` 且乐跑接受定位。
+- **关键命令**：`settings put secure mock_location_app com.runpilot.app` + `appops set ... allow` + `pm grant`。
+
+---
+
+## 第七阶段：轨迹质量 + 开源（v3.7 – v3.14）
+
+### v3.7 — 修轨迹直线 + 抖动
+- **诊断**：穿河直线是乐跑先读真实位置再切 mock 两点直连；抖动写在 Xposed 侧，真机无框架不执行。
+- **改动**：加 2800ms 预热把坐标钉在起点；抖动搬到注入端（traveled 驱动低频正弦）。
+
+### v3.8 – v3.14 — 权限简化 / 稳定 / 开源
+- 无障碍一开始可用、MIUI 风险框处理、Android 13 广播崩溃修复（`RECEIVER_NOT_EXPORTED`）、微信 Spinner 空指针修复、项目定位为福师大服务并 GitHub 开源（`maojin666/runpilot`）。
+
+---
+
+## 第八阶段：微信激活体验（v3.15 – v3.20）
+
+### v3.15 — 经典 Xposed 识别
+- **诊断**：VMOS 里装的是经典 Xposed Installer，旧版只认 LSPosed/太极，误报"未安装"。
+
+### v3.16 — 5 步向导
+- **改动**：激活向导改为一次只做一步的进度条，彻底移除 Shizuku 字样。
+
+### v3.17 — VMOS 背景修复 + 西田微调
+- **改动**：根布局/WebView 显式设背景色修复穿透；地图加「对齐操场」微调条（↑↓←→/缩放/复位）。
+
+### v3.18 — 经典 Xposed 作用域
+- **诊断**：经典 Xposed 没有作用域选项，旧文案误导用户去找。
+- **改动**：按框架类型动态文案——经典 Xposed 提示"找不到是正常的，跳过这步，重启虚拟机"。
+
+### v3.19 — 即时到位
+- **反馈**："约 600s 到位"导致微信分享位置仍是真实位置。
+- **改动**：默认「即时到位（推荐秒应）」，「渐进移动」改为可选。
+
+### v3.20 — 去报毒
+- **反馈**：VMOS 报 `a.gray.nebula.a`。
+- **诊断**：非固定病毒，是启发式标签；触发点是内置 `shizuku.apk`（APK 内嵌 APK）+ 安装权限 + Xposed hook 特征。
+- **改动**：删除内置 Shizuku APK、安装权限、ApkProvider、FrameworkInstaller；体积 2.1MB → 344KB。
+
+---
+
+## 第九阶段：在线热更新 + 兼容性预判（v3.21）
+
+### 背景：为什么 Y76s 不行，K40 / vivo S60 行
+用户反馈 vivo S60、红米 K40 都能跑，只有 vivo Y76s 不行。把两台设备同时连 ADB 逐项对比：
+
+| 对比项 | K40（成功） | Y76s（失败） |
+|---|---|---|
+| 乐跑版本 | 4.3.3 | 4.3.3 ✅ 相同 |
+| 高德 SDK | `v10_1_200` | `v10_1_200` ✅ 相同 |
+| mock_location_app / appops | 已设 / allow | 已设 / allow ✅ 相同 |
+| RunPilot | 3.19 | 3.19 ✅ 相同 |
+| **Android** | **13 (API 33)** | **11 (API 30)** ← 差异 |
+
+运行时抓证：Y76s 上 `gps provider [mock]` 已注册、坐标持续注入、乐跑在监听 gps provider（900ms）、系统通知明确"定位已被修改"——**注入链完全正常**，但乐跑仍显示真实位置 + "GPS信号弱"。结合真包分析，判定为：高德 10.1 在 Android 11 上拒收系统 mock 坐标，Android 13+ 采信。真机无解，需 VMOS/太极承载模块，或换 Android 13+ 设备。
+
+### 改动
+1. **H5 / JSON 在线热更新**：新增 `HotAssets.java`，统一资源入口——本地热更缓存优先、assets 兜底；`hot_manifest.json` 版本号控制增量下载；默认 GitHub raw + jsDelivr CDN 备用源。改造 4 个 WebView Activity（activation/guide/map/tutorial）和 2 处 JSON 读取（builtin_routes/campus_places）走统一入口。
+2. **App 内更新入口**：自检卡片加「检查在线更新」按钮 + 状态显示；App 启动后台静默同步。
+3. **设备兼容性预判**：`EnvProbe.realMachineAdvice()` 按 Android 版本给出"真机直跑可行性"结论，自检报告直接显示——避免用户反复空转。
+4. 版本 `3.21` / versionCode `40`。
+
+### 意义
+以前改一句引导文案、调一个路线点都要重新编译签名安装；现在只改仓库里的 H5/JSON 并把清单版本 +1，用户 App 下次启动自动拉取，不用重装 APK。原生注入逻辑仍需随 APK 走（Android 不允许代码热更）。

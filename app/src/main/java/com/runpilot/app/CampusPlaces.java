@@ -42,7 +42,10 @@ public final class CampusPlaces {
     public static List<Place> load(Context c) {
         List<Place> out = new ArrayList<Place>();
         try {
-            String json = readAsset(c, "campus_places.json");
+            // v3.21：优先读在线热更缓存，回落内置 assets
+            String json = HotAssets.readText(c, "campus_places.json");
+            if (json == null || json.trim().isEmpty())
+                json = readAsset(c, "campus_places.json");
             JSONObject root = new JSONObject(json);
             JSONArray arr = root.getJSONArray("places");
             for (int i = 0; i < arr.length(); i++) {

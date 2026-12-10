@@ -5,11 +5,21 @@ set -euo pipefail
 
 # 本地路径可用环境变量覆盖；开源仓库内不保存任何签名口令
 PROJ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export JAVA_HOME="${JAVA_HOME:-/d/AndroidStudio/jbr}"
+# JDK/JBR 路径（v3.21）：原 /d/AndroidStudio/jbr 已被删除，改指向实际位置。
+# 可用环境变量 JAVA_HOME 覆盖；两个默认路径都存在时优先 AS 自带 JBR。
+if [ -z "${JAVA_HOME:-}" ]; then
+  if [ -x "/e/AndroidStudio/android-studio/jbr/bin/javac" ]; then
+    export JAVA_HOME="/e/AndroidStudio/android-studio/jbr"
+  elif [ -x "/e/JDK/jdk-17.0.2/bin/javac" ]; then
+    export JAVA_HOME="/e/JDK/jdk-17.0.2"
+  else
+    export JAVA_HOME="/d/AndroidStudio/jbr"
+  fi
+fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
 BUILD="$PROJ/build"
-OUT_APK="$PROJ/output/RunPilot-v3.18.apk"
+OUT_APK="$PROJ/output/RunPilot-v3.21.apk"
 KEYSTORE="${RUNPILOT_KEYSTORE:-$PROJ/signing/runpilot-release.jks}"
 KS_ALIAS="${RUNPILOT_KEY_ALIAS:-runpilot}"
 KS_PASS="${RUNPILOT_KEY_PASS:-}"
@@ -46,8 +56,8 @@ echo "[1/7] 编译资源..."
   -R "$BUILD/res.zip" \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 37 \
-  --version-name 3.18 \
+  --version-code 40 \
+  --version-name 3.21 \
   --auto-add-overlay
 
 echo "[2/7] 生成源文件列表（业务代码 + Xposed 编译期桩）..."

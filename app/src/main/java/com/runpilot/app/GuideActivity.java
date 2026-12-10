@@ -58,7 +58,8 @@ public class GuideActivity extends Activity {
             web.setWebViewClient(new WebViewClient());
             web.addJavascriptInterface(new Bridge(), "Native");
             setContentView(web);
-            web.loadUrl("file:///android_asset/guide.html");
+            web.loadUrl(HotAssets.webUrl(this, "guide.html"));
+            HotAssets.refreshAsync(this);
         } catch (Throwable t) {
             CrashLog.saveCrash(this, t);
             web = null;

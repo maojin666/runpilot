@@ -84,6 +84,36 @@ public final class EnvProbe {
                 : "· 环境：真机\n";
     }
 
+    /**
+     * 真机直跑兼容性预判（v3.21 新增）。
+     *
+     * 依据实测：乐跑 4.3.3 内置高德定位 SDK v10.1.200，对系统模拟位置的接受度
+     * 随 Android 版本而变：
+     *   - Android 13 / API 33 及以上（如 Redmi K40、vivo S60）：系统层 mock 坐标
+     *     能被高德直接采信，真机免框架可跑通；
+     *   - Android 11 / API 30（如 vivo Y76s）：即使 test provider 注册成功、坐标
+     *     持续注入、乐跑也在监听，高德仍会丢弃 mock 坐标并回落真实 GPS ——
+     *     界面表现为「GPS信号弱 + 距打卡点真实距离」，真机无解，必须靠
+     *     VMOS / 太极 等 Xposed 容器加载模块洗白 mock 标记。
+     *
+     * 这一句只做「预判 + 提示」，不改变任何注入行为，避免误导用户反复空转。
+     */
+    public static String realMachineAdvice() {
+        int sdk = Build.VERSION.SDK_INT;
+        String ver = Build.VERSION.RELEASE;
+        if (sdk >= 33) {
+            return "✓ 系统 Android " + ver + "（API " + sdk + "）：高德可直接采信真机模拟位置，"
+                    + "真机直跑成功率高；若仍显示真实位置，再检查授权与预热。\n";
+        }
+        if (sdk >= 31) {
+            return "! 系统 Android " + ver + "（API " + sdk + "）：处于高德判定边界，"
+                    + "真机直跑可能不稳定；若乐跑显示「GPS信号弱」+ 真实距离，请改用 VMOS。\n";
+        }
+        return "✗ 系统 Android " + ver + "（API " + sdk + "）：实测高德 10.1 会拒收真机模拟位置"
+                + "（坐标能注入但乐跑不采信，显示 GPS信号弱 + 真实距离）。\n"
+                + "   → 真机直跑在此版本不可行，请改用「VMOS / 太极」承载模块，或换 Android 13+ 设备。\n";
+    }
+
     // ---------------- 1) VMOS 专有系统属性（最可靠） ----------------
 
     private static boolean byVmosProps() {

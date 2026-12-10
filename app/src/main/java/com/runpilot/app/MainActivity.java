@@ -27,6 +27,8 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -187,10 +189,25 @@ public class MainActivity extends Activity {
         box.setPadding(pad, dp(12), pad, dp(4));
 
         TextView hint = new TextView(this);
-        hint.setText("选教学楼，点「启动」即可；30 分钟自动失效。");
+        hint.setText("选教学楼，点「启动」即可。默认「即时到位」——发位置立刻就是教学楼坐标；30 分钟自动失效。");
         hint.setTextSize(12);
         hint.setTextColor(Color.parseColor("#667085"));
         box.addView(hint);
+
+        // v3.19：到位方式单选。秒应打卡默认即时到位（点启动立刻生效），
+        // 只有需要模拟"从别处走过来"防风控时才选渐进（要等到位）。
+        final RadioGroup approachGroup = new RadioGroup(this);
+        approachGroup.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton rbInstant = new RadioButton(this);
+        rbInstant.setText("即时到位（推荐·秒应）");
+        rbInstant.setId(0x1001);
+        rbInstant.setChecked(true);
+        RadioButton rbGradual = new RadioButton(this);
+        rbGradual.setText("渐进移动（防风控·要等）");
+        rbGradual.setId(0x1002);
+        approachGroup.addView(rbInstant);
+        approachGroup.addView(rbGradual);
+        box.addView(approachGroup);
 
         final List<CampusPlaces.Place> places = CampusPlaces.load(this);
         final String[] names = new String[places.size() + 1];
@@ -268,17 +285,31 @@ public class MainActivity extends Activity {
                             }
                             double dist = Double.isNaN(startLat) ? 0
                                     : GeoUtils.distanceMeters(startLat, startLng, w[0], w[1]);
-                            // 起点太远（>5km）就不做渐进，避免等十几分钟；近处才平滑过去
-                            String approach = (!Double.isNaN(startLat) && dist < 5000)
-                                    ? WechatConfig.APPROACH_RIDE : WechatConfig.APPROACH_INSTANT;
+
+                            // v3.19：默认即时到位——点启动后微信立刻读到教学楼坐标，
+                            // 不再需要等"约600秒"。只有用户主动选渐进才走移动逻辑。
+                            boolean gradual = approachGroup.getCheckedRadioButtonId() == 0x1002;
+                            String approach;
+                            if (gradual && !Double.isNaN(startLat) && dist >= 1 && dist < 5000) {
+                                approach = WechatConfig.APPROACH_RIDE;
+                            } else {
+                                approach = WechatConfig.APPROACH_INSTANT;
+                                // 即时到位：起点设成目标点本身，避免 hook 端因 hasStart
+                                // 仍按旧起点算渐进（双保险，配置和状态源都落在目标点）。
+                                startLat = w[0];
+                                startLng = w[1];
+                            }
                             boolean ok = WechatConfig.writeStatic(w[0], w[1], 5f,
                                     startLat, startLng, approach, 3.0);
                             String msg = ok
                                     ? "已启动定位打卡：" + String.format(Locale.getDefault(), "%.6f,%.6f", w[0], w[1])
                                     : "写入失败，请检查存储权限";
-                            if (ok && !WechatConfig.APPROACH_INSTANT.equals(approach)) {
-                                long sec = Math.round(dist / 4.2);
-                                msg += "\n约 " + Math.max(1, sec) + " 秒后到位";
+                            if (ok && WechatConfig.APPROACH_INSTANT.equals(approach)) {
+                                msg += "\n✓ 即时到位：现在打开微信发位置就是教学楼坐标";
+                            } else if (ok) {
+                                // 渐进：显示与 hook 端一致的真实到位时间（hook 端 clamp 到 180 秒）
+                                long sec = Math.min(180, Math.round(dist / 4.2));
+                                msg += "\n约 " + Math.max(1, sec) + " 秒后到位（期间位置在移动）";
                             }
                             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
                             appendLog(msg.replace("\n", " "));
@@ -408,6 +439,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        // v3.21：启动后台静默检查在线资源，命中后下次进页面生效，不阻塞界面。
+        HotAssets.refreshAsync(this);
         try {
             IntentFilter filter = new IntentFilter(RunService.ACTION_STATUS);
             if (Build.VERSION.SDK_INT >= 33) {
@@ -770,6 +803,31 @@ public class MainActivity extends Activity {
             }
         });
         checkCard.addView(checkButton);
+
+        // v3.21：H5 / 数据热更新入口。改引导文案、路线、教学楼坐标不用再重装 APK。
+        final TextView hotStatusText = new TextView(this);
+        hotStatusText.setText(HotAssets.describe(this));
+        hotStatusText.setTextSize(11);
+        hotStatusText.setTextColor(Color.parseColor("#667085"));
+        hotStatusText.setPadding(0, dp(10), 0, 0);
+        checkCard.addView(hotStatusText);
+        Button hotButton = button("检查在线更新（H5 / 路线数据）",
+                Color.parseColor("#EFF4FF"), Color.parseColor("#3538CD"), R.drawable.ic_check);
+        LinearLayout.LayoutParams hotLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hotLp.topMargin = dp(8);
+        hotButton.setLayoutParams(hotLp);
+        hotButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                hotStatusText.setText("正在检查在线更新…");
+                final String result = HotAssets.refreshNow(MainActivity.this);
+                hotStatusText.setText(result + "\n" + HotAssets.describe(MainActivity.this));
+                Toast.makeText(MainActivity.this,
+                        result.startsWith("✓") ? "更新成功" : "请看自检卡片说明",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        checkCard.addView(hotButton);
 
         // 唯一必须手动做的一步：把本应用选成「模拟位置信息应用」。
         // 没有这一步，addTestProvider 一定抛 SecurityException，注入等于没做。
@@ -1753,10 +1811,14 @@ public class MainActivity extends Activity {
         // 4) 注入 + 回读
         sb.append(Injector.probeReport(this, lat, lng));
 
-        // 5) 剩下的交给用户判断
+        // 5) 真机直跑兼容性预判（v3.21）：不同 Android 版本高德对 mock 的采信度不同
+        sb.append("\n── 设备兼容性预判 ──\n").append(EnvProbe.realMachineAdvice());
+
+        // 6) 剩下的交给用户判断
         sb.append("\n提示：开始轨迹后指针会持续落在路线上。")
           .append("\n若这里全绿，乐跑仍显示 0.00 公里 +「GPS信号弱」，")
-          .append("那就是乐跑的高德定位 SDK 在拒收模拟位置，只能靠 root 后在乐跑进程内 hook。");
+          .append("那就是乐跑的高德定位 SDK 在拒收模拟位置，真机无解，")
+          .append("只能靠 VMOS / 太极 等 Xposed 容器加载模块洗白 mock 标记，或换 Android 13+ 设备。");
 
         mockStatusText.setText(sb.toString());
         boolean green = sb.indexOf("✗") < 0;

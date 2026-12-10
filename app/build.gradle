@@ -55,7 +55,7 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    // assets 里带了一个 2.5MB 的 shizuku.apk，压缩它没意义，用不压缩加快构建
+    // 内置资源里 apk 后缀不压缩（历史配置，当前不再内置安装包）
     aaptOptions {
         noCompress 'apk'
     }
