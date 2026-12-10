@@ -77,7 +77,7 @@ build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.24）
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.25）
 ```
 
 透明度相关源码：`TransparencyActivity.java`（权限清单与日志页）、`TraceLog.java`（本地运行日志）。
@@ -109,12 +109,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.24.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.25.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.24.apk
+adb install -r output/RunPilot-v3.25.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -126,7 +126,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.24 · versionCode 43 · 2026-12-10
+v3.25 · versionCode 44 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」

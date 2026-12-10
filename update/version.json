@@ -1,7 +1,7 @@
 {
-  "versionCode": 43,
-  "versionName": "3.24",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.24.apk",
-  "changelog": "1. 微信定位新增「基站模拟」：让基站(MCC/MNC/LAC/CID+落点)与 GPS 指向同一位置，过掉微信多源一致性风控；默认开启，可在打卡弹窗里关闭\n2. 优化说明文案，表述更简洁平实\n3. 基站参数由坐标确定性派生，同一打卡点每次一致；所有 hook 单独兜底，失败不影响定位主流程",
+  "versionCode": 44,
+  "versionName": "3.25",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.25.apk",
+  "changelog": "1. 首页重构为四大分区（跑步控制 / 环境授权 / 微信打卡 / 诊断透明），开始跑步一屏可达，不再满屏平铺\n2. 代码整理：统一视觉规范与卡片样式、抽取通用 UI 方法、修复广播空指针隐患\n3. 功能不变，全部按钮与设置项保持原样",
   "force": false
 }

@@ -25,7 +25,6 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -86,8 +85,10 @@ public class MainActivity extends Activity {
             boolean mockOk = intent.getBooleanExtra(RunService.EXTRA_MOCK_OK, false);
             long points = intent.getLongExtra(RunService.EXTRA_POINTS, 0);
 
+            // 广播可能在界面尚未构建或正在销毁时到达，View 判空避免空指针闪退。
+            if (statusText == null || distanceText == null || startButton == null || stopButton == null) return;
             statusText.setText(isRunning ? "● 运行中" : "● 已停止");
-            statusText.setTextColor(Color.parseColor(isRunning ? "#12B76A" : "#98A2B3"));
+            statusText.setTextColor(isRunning ? C_GREEN : C_MUTED);
             distanceText.setText(String.format(Locale.getDefault(), "已模拟 %.2f km", distance / 1000.0));
             if (speedText != null) {
                 speedText.setText(String.format(Locale.getDefault(),
@@ -99,9 +100,9 @@ public class MainActivity extends Activity {
                         ? String.format(Locale.getDefault(),
                             "✓ 注入中：已向系统推送 %d 帧（约每 0.5 秒一帧）\n现在系统对外广播的就是路线坐标。", points)
                         : "✗ 注入被系统拒绝：还没被选为「模拟位置信息应用」。\n点下面的「去授权模拟位置」，勾选「步道智跑」后回到这里再点开始。");
-                mockStatusText.setTextColor(Color.parseColor(mockOk ? "#067647" : "#B42318"));
+                mockStatusText.setTextColor(mockOk ? C_GREEN_T : C_RED_T);
             }
-            if (lat != 0 || lng != 0) mapView.setCurrent(new GeoPoint(lat, lng));
+            if ((lat != 0 || lng != 0) && mapView != null) mapView.setCurrent(new GeoPoint(lat, lng));
             startButton.setEnabled(!isRunning);
             stopButton.setEnabled(isRunning);
             if (!TextUtils.isEmpty(message)) appendLog(message);
@@ -451,7 +452,7 @@ public class MainActivity extends Activity {
         mockStatusText.setText(ok
                 ? "✓ 模拟位置授权：已通过，注入可以直接生效\n（点「一键自检」可实测系统是否真的在广播路线坐标）"
                 : "✗ 模拟位置授权：未通过 —— 不做这一步，注入会被系统直接丢弃，乐跑永远显示真实位置\n点下面「去授权模拟位置（必做一次）」");
-        mockStatusText.setTextColor(Color.parseColor(ok ? "#067647" : "#B42318"));
+        mockStatusText.setTextColor(ok ? C_GREEN_T : C_RED_T);
     }
 
     @Override
@@ -520,6 +521,27 @@ public class MainActivity extends Activity {
         }
         Toast.makeText(this, "权限已处理，如被拒绝请在系统设置中开启", Toast.LENGTH_SHORT).show();
     }
+
+    // ---------- 统一视觉规范（首页所有卡片/按钮共用，避免颜色与间距各处漂移） ----------
+    private static final int C_BG       = 0xFFF5F7FA; // 页面底色
+    private static final int C_INK      = 0xFF101828; // 主文字/深色按钮
+    private static final int C_TITLE    = 0xFF344054; // 卡片标题
+    private static final int C_SUB      = 0xFF667085; // 次要说明
+    private static final int C_MUTED    = 0xFF98A2B3; // 弱化信息
+    private static final int C_GREEN    = 0xFF12B76A; // 主操作绿
+    private static final int C_GREEN_D  = 0xFF0E9F5E; // 主操作深绿
+    private static final int C_GREEN_L  = 0xFFEFF8F3; // 浅绿底
+    private static final int C_GREEN_T  = 0xFF067647; // 绿字
+    private static final int C_RED      = 0xFFF04438; // 停止/危险
+    private static final int C_RED_L    = 0xFFFEF3F2; // 浅红底
+    private static final int C_RED_T    = 0xFFB42318; // 红字
+    private static final int C_GRAY_L   = 0xFFF2F4F7; // 浅灰底
+    private static final int C_GRAY_T   = 0xFF475467; // 灰字
+    private static final int C_BLUE_L   = 0xFFEFF8FF; // 浅蓝底
+    private static final int C_BLUE_T   = 0xFF175CD3; // 蓝字
+    private static final int C_ORANGE_L = 0xFFFEF6E7; // 浅橙底
+    private static final int C_ORANGE_T = 0xFFB54708; // 橙字
+    private static final int C_WHITE    = 0xFFFFFFFF;
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -594,6 +616,55 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    /** 分区标题条：把首页从「一堆平铺卡片」变成清晰的 4 个区块。 */
+    private TextView sectionHeader(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(C_TITLE);
+        tv.setTextSize(14);
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        tv.setPadding(dp(4), dp(18), dp(4), dp(2));
+        return tv;
+    }
+
+    /** 卡片标题：统一的字号/颜色/图标，省掉每张卡 7 行样板。 */
+    private TextView cardTitle(LinearLayout card, String text, int iconRes) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(C_TITLE);
+        tv.setTextSize(15);
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        if (iconRes != 0) {
+            tv.setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0);
+            tv.setCompoundDrawablePadding(dp(7));
+        }
+        card.addView(tv);
+        return tv;
+    }
+
+    /** 卡片内说明文字。 */
+    private TextView hint(LinearLayout card, String text, int color, float size) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(color);
+        tv.setTextSize(size);
+        tv.setLineSpacing(dp(2), 1f);
+        tv.setPadding(0, dp(8), 0, 0);
+        card.addView(tv);
+        return tv;
+    }
+
+    /** 整行按钮（自动 MATCH_PARENT + 顶部间距），返回按钮便于后续接线。 */
+    private Button fullButton(LinearLayout card, String text, int bg, int fg, int iconRes, int topDp) {
+        Button b = button(text, bg, fg, iconRes);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(topDp);
+        b.setLayoutParams(lp);
+        card.addView(b);
+        return b;
+    }
+
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         // VMOS 等虚拟容器的窗口合成不吃主题 windowBackground，必须给根布局显式设不透明底色，
@@ -645,7 +716,6 @@ public class MainActivity extends Activity {
         heroIcon.setColorFilter(Color.WHITE);
         heroIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(52), dp(52)));
         hero.addView(heroIcon);
-        root.addView(hero);
 
         LinearLayout statusCard = card();
         statusText = new TextView(this);
@@ -698,20 +768,12 @@ public class MainActivity extends Activity {
         });
         guideRow.addView(devButton);
         statusCard.addView(guideRow);
-        root.addView(statusCard);
 
         // ---------------- 全自动（VMOS Pro） ----------------
         // 这是首页第一张需要用户操作的卡片：装好 VMOS Pro → 开一次无障碍 →
         // 之后所有「点安装、点允许、点开始跑步」的机械动作都由无障碍接管。
         LinearLayout autoCard = card();
-        TextView autoTitle = new TextView(this);
-        autoTitle.setText("全自动 · 只需要开一次无障碍");
-        autoTitle.setTextColor(Color.parseColor("#344054"));
-        autoTitle.setTextSize(15);
-        autoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        autoTitle.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0);
-        autoTitle.setCompoundDrawablePadding(dp(7));
-        autoCard.addView(autoTitle);
+        cardTitle(autoCard, "全自动 · 只需要开一次无障碍", R.drawable.ic_check);
 
         autoPilotText = new TextView(this);
         autoPilotText.setText("正在检测无障碍状态…");
@@ -803,20 +865,12 @@ public class MainActivity extends Activity {
         autoPilotLog.setLineSpacing(dp(2), 1f);
         autoPilotLog.setPadding(0, dp(10), 0, 0);
         autoCard.addView(autoPilotLog);
-        root.addView(autoCard);
 
         LinearLayout checkCard = card();
-        TextView checkTitle = new TextView(this);
-        checkTitle.setText("模拟位置自检");
-        checkTitle.setTextColor(Color.parseColor("#344054"));
-        checkTitle.setTextSize(15);
-        checkTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        checkTitle.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0);
-        checkTitle.setCompoundDrawablePadding(dp(7));
-        checkCard.addView(checkTitle);
+        cardTitle(checkCard, "模拟位置自检", R.drawable.ic_check);
         mockStatusText = new TextView(this);
         mockStatusText.setText("尚未检测。开始轨迹前建议先点下面的按钮确认系统授权与定位来源。");
-        mockStatusText.setTextColor(Color.parseColor("#667085"));
+        mockStatusText.setTextColor(C_SUB);
         mockStatusText.setTextSize(12);
         mockStatusText.setLineSpacing(dp(2), 1f);
         mockStatusText.setPadding(0, dp(8), 0, 0);
@@ -922,20 +976,12 @@ public class MainActivity extends Activity {
             }
         });
         checkCard.addView(grantButton);
-        root.addView(checkCard);
 
         // root + LSPosed 路线专用卡片。
         // 虚拟机里最省事的顺序是：装 Magisk → 装 LSPosed → 勾选模块 → 回来点这里一键授权，
         // 用户不需要进开发者选项、不需要记命令。
         LinearLayout rootCard = card();
-        TextView rootTitle = new TextView(this);
-        rootTitle.setText("Root / LSPosed 环境");
-        rootTitle.setTextColor(Color.parseColor("#344054"));
-        rootTitle.setTextSize(15);
-        rootTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        rootTitle.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0);
-        rootTitle.setCompoundDrawablePadding(dp(7));
-        rootCard.addView(rootTitle);
+        cardTitle(rootCard, "Root / LSPosed 环境", R.drawable.ic_check);
 
         rootEnvText = new TextView(this);
         rootEnvText.setText("正在检测 root 与 LSPosed…");
@@ -966,18 +1012,10 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { refreshRootEnv(); }
         });
         rootCard.addView(rootRefreshButton);
-        root.addView(rootCard);
 
         // 微信「秒应」小程序定位打卡：静态定点，走 Xposed hook 微信进程
         LinearLayout wechatCard = card();
-        TextView wechatTitle = new TextView(this);
-        wechatTitle.setText("微信定位打卡（配套功能）");
-        wechatTitle.setTextColor(Color.parseColor("#344054"));
-        wechatTitle.setTextSize(15);
-        wechatTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        wechatTitle.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_map, 0, 0, 0);
-        wechatTitle.setCompoundDrawablePadding(dp(7));
-        wechatCard.addView(wechatTitle);
+        cardTitle(wechatCard, "微信定位打卡（配套功能）", R.drawable.ic_map);
 
         TextView wechatDesc = new TextView(this);
         wechatDesc.setText("选教学楼 → 启动，30 分钟自动失效。需 Xposed 框架（LSPosed / 太极 / VMOS 自带 Xposed）把模块挂进微信才生效。点下方按钮看激活向导。");
@@ -1022,18 +1060,12 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { showDeviceFingerprintDialog(); }
         });
         wechatCard.addView(fpButton);
-        root.addView(wechatCard);
 
         // 系统定位开关：乐跑（高德 SDK）在 native 层直接问系统，
         // 关了 GPS 会弹「系统检测到您关闭了GPS」并拒绝出点，hook 拦不住。
         // 所以必须先真的把定位打开，再让模块接管坐标。
         LinearLayout gateCard = card();
-        TextView gateTitle = new TextView(this);
-        gateTitle.setText("系统定位开关");
-        gateTitle.setTextColor(Color.parseColor("#344054"));
-        gateTitle.setTextSize(15);
-        gateTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        gateCard.addView(gateTitle);
+        cardTitle(gateCard, "系统定位开关", 0);
         locationGateText = new TextView(this);
         locationGateText.setTextColor(Color.parseColor("#667085"));
         locationGateText.setTextSize(13);
@@ -1051,7 +1083,6 @@ public class MainActivity extends Activity {
             }
         });
         gateCard.addView(locationGateButton);
-        root.addView(gateCard);
 
         LinearLayout configCard = card();
         configCard.addView(label("目标距离（公里）"));
@@ -1188,30 +1219,18 @@ public class MainActivity extends Activity {
         saveRow.addView(saveButton);
         saveRow.addView(resetButton);
         configCard.addView(saveRow);
-        root.addView(configCard);
 
         LinearLayout mapCard = card();
-        TextView mapTitle = new TextView(this);
-        mapTitle.setText("路线预览");
-        mapTitle.setTextColor(Color.parseColor("#344054"));
-        mapTitle.setTextSize(15);
-        mapTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        mapCard.addView(mapTitle);
+        cardTitle(mapCard, "路线预览", 0);
         mapView = new RouteMapView(this);
         LinearLayout.LayoutParams mapLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(220));
         mapLp.topMargin = dp(10);
         mapView.setLayoutParams(mapLp);
         mapCard.addView(mapView);
-        root.addView(mapCard);
 
         LinearLayout logCard = card();
-        TextView logTitle = new TextView(this);
-        logTitle.setText("运行日志");
-        logTitle.setTextColor(Color.parseColor("#344054"));
-        logTitle.setTextSize(15);
-        logTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        logCard.addView(logTitle);
+        cardTitle(logCard, "运行日志", 0);
         logText = new TextView(this);
         logText.setTextColor(Color.parseColor("#667085"));
         logText.setTextSize(12);
@@ -1242,7 +1261,6 @@ public class MainActivity extends Activity {
             }
         });
         logCard.addView(exitSafeButton);
-        root.addView(logCard);
 
         modeSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
@@ -1318,6 +1336,26 @@ public class MainActivity extends Activity {
                 if (applySettings()) Toast.makeText(MainActivity.this, "已恢复示例路线", Toast.LENGTH_SHORT).show();
             }
         });
+
+        // ===== 首页四区：核心操作 → 环境准备 → 微信打卡 → 诊断透明 =====
+        // 用户 90% 的时间在「开始跑步」，所以状态 + 参数 + 开始/停止 + 地图放最前，
+        // 一眼可见、一屏可达；一次性的环境准备与低频诊断收进分区标题之下。
+        root.addView(hero);
+        root.addView(statusCard);
+        root.addView(configCard);
+        root.addView(mapCard);
+
+        root.addView(sectionHeader("① 环境与授权 · 首次使用按这里"));
+        root.addView(autoCard);
+        root.addView(gateCard);
+        root.addView(checkCard);
+        root.addView(rootCard);
+
+        root.addView(sectionHeader("② 微信定位打卡 · 配套功能"));
+        root.addView(wechatCard);
+
+        root.addView(sectionHeader("③ 诊断 · 日志 · 透明"));
+        root.addView(logCard);
 
         scroll.addView(root);
         setContentView(scroll);
@@ -1651,7 +1689,7 @@ public class MainActivity extends Activity {
                             rootProbing = false;
                             if (rootEnvText == null) return;
                             rootEnvText.setText(sb.toString());
-                            rootEnvText.setTextColor(Color.parseColor(allOk ? "#067647" : "#B42318"));
+                            rootEnvText.setTextColor(allOk ? C_GREEN_T : C_RED_T);
                         }
                     });
                 } catch (Throwable t) {
@@ -1842,7 +1880,7 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             sb.append("✗ 本应用定位权限：未授予（自检需要它来回读）\n");
             mockStatusText.setText(sb.toString());
-            mockStatusText.setTextColor(Color.parseColor("#B42318"));
+            mockStatusText.setTextColor(C_RED_T);
             requestRuntimePermissions();
             return;
         }
@@ -1882,7 +1920,7 @@ public class MainActivity extends Activity {
 
         mockStatusText.setText(sb.toString());
         boolean green = sb.indexOf("✗") < 0;
-        mockStatusText.setTextColor(Color.parseColor(green ? "#067647" : "#B42318"));
+        mockStatusText.setTextColor(green ? C_GREEN_T : C_RED_T);
     }
 
     private void exportDiagnostic() {
