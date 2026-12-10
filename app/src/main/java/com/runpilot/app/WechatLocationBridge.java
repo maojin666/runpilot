@@ -60,6 +60,23 @@ public final class WechatLocationBridge {
             "com.tencent.map.geolocation.TencentLocation"
     };
 
+    /**
+     * v3.31：微信 8.0.79 的关键经验（GitHub Zhambur/wechatlocationbridge 的 fix 提交）。
+     * 腾讯定位结果对象往往由动态 dex 加载的是「具体实现类」，直接 hook 接口
+     * TencentLocation 的 getter 可能挂不上。正确做法：hook Manager 的请求方法，
+     * 从 Listener 的 onLocationChanged 回调里拿到真实传进来的结果对象，
+     * 再对它的 getClass() 挂 getter——这才是 SDK 真正读的那一层。
+     */
+    private static final String[] TENCENT_MANAGER_CLASSES = {
+            "com.tencent.map.geolocation.sapp.TencentLocationManager",
+            "com.tencent.map.geolocation.TencentLocationManager"
+    };
+    private static final String TENCENT_LISTENER_CLASS =
+            "com.tencent.map.geolocation.sapp.TencentLocationListener";
+    private static final String[] TENCENT_REQUEST_METHODS = {
+            "requestSingleFreshLocation", "requestLocationUpdates"
+    };
+
     /** 打开位置界面时会经过的 SOSO 地图代理页，用它做二次补挂。 */
     private static final String SOSO_PROXY = "com.tencent.mm.plugin.location_soso.SoSoProxyUI";
 
@@ -91,6 +108,19 @@ public final class WechatLocationBridge {
         }
         for (String name : TENCENT_LOC_CLASSES) {
             hookTencentIfPresent(name);
+        }
+        // v3.31：hook Manager 请求 → 抓 Listener 回调 → 对真实结果对象的具体类挂 getter
+        for (String name : TENCENT_MANAGER_CLASSES) {
+            hookTencentManagerIfPresent(name);
+        }
+    }
+
+    private void hookTencentManagerIfPresent(String name) {
+        try {
+            Class<?> c = XposedHelpers.findClass(name, lp.classLoader);
+            if (c != null) hookTencentManagerRequests(c);
+        } catch (Throwable ignored) {
+            // 延迟加载，交给 loadClass 重试
         }
     }
 
@@ -191,6 +221,99 @@ public final class WechatLocationBridge {
     }
 
     /**
+     * v3.31：hook TencentLocationManager 的定位请求方法，从参数里找到 Listener 实例，
+     * 给它的 onLocationChanged 回调挂 hook。请求方法有多个重载且含接口参数，
+     * 用 hookAllMethods 按方法名批量挂，再在回调里按参数类型识别 Listener。
+     */
+    private void hookTencentManagerRequests(final Class<?> manager) {
+        for (final String methodName : TENCENT_REQUEST_METHODS) {
+            final String key = "tencentMgrReq|" + manager.getName() + "|" + methodName;
+            if (!hooked.add(key)) continue;
+            try {
+                XposedBridge.hookAllMethods(manager, methodName, new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam p) {
+                        if (p.args == null) return;
+                        for (int i = 0; i < p.args.length; i++) {
+                            Object listener = p.args[i];
+                            if (listener == null) continue;
+                            // 优先精确识别 .sapp 的 Listener 接口实现，兜底按方法名匹配
+                            Class<?>[] ifaces = listener.getClass().getInterfaces();
+                            boolean isListener = false;
+                            for (Class<?> iface : ifaces) {
+                                if (TENCENT_LISTENER_CLASS.equals(iface.getName())) {
+                                    isListener = true;
+                                    break;
+                                }
+                            }
+                            if (isListener || listener.getClass().getSuperclass() != null) {
+                                hookTencentListener(listener);
+                            }
+                        }
+                    }
+                });
+                XposedBridge.log(TAG + " tencent manager requests hooked: " + methodName);
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + " tencent manager req skip " + methodName + ": " + t.getMessage());
+            }
+        }
+    }
+
+    /**
+     * v3.31：从 Listener 实例里找 onLocationChanged(TencentLocation,int,String) 回调，
+     * 命中后在其 after 阶段拿回调实参（真实结果对象），对它的具体类挂经纬度 getter。
+     * 这一层专门解决「结果对象在动态 dex 里、接口 getter 挂不上」的问题。
+     */
+    private void hookTencentListener(final Object listener) {
+        if (listener == null) return;
+        Class<?> listenerClass = listener.getClass();
+        final String key = "tencentLst|" + listenerClass.getName();
+        if (!hooked.add(key)) return;
+        try {
+            Class<?> locType = null;
+            for (String name : TENCENT_LOC_CLASSES) {
+                try {
+                    locType = XposedHelpers.findClass(name, listenerClass.getClassLoader());
+                    if (locType != null) break;
+                } catch (Throwable ignored) { }
+            }
+            if (locType == null) return;
+
+            Method callback = null;
+            try {
+                callback = listenerClass.getMethod("onLocationChanged", locType, int.class, String.class);
+            } catch (Throwable ignored) {
+                // 有些版本签名不同，尝试遍历同名方法按首参是定位类型匹配
+                for (Method m : listenerClass.getMethods()) {
+                    if (!"onLocationChanged".equals(m.getName())) continue;
+                    Class<?>[] ps = m.getParameterTypes();
+                    if (ps.length >= 1 && locType.isAssignableFrom(ps[0])) {
+                        callback = m;
+                        break;
+                    }
+                }
+            }
+            if (callback == null || Modifier.isStatic(callback.getModifiers())) return;
+
+            final Class<?> callbackClass = callback.getDeclaringClass();
+            final String callbackName = callback.getName();
+            final Class<?> fLocType = locType;
+            XposedHelpers.findAndHookMethod(callbackClass, callbackName,
+                    fLocType, int.class, String.class, new XC_MethodHook() {
+                        @Override protected void afterHookedMethod(MethodHookParam p) {
+                            Object result = null;
+                            if (p.args != null && p.args.length > 0) result = p.args[0];
+                            if (result == null) return;
+                            // 对「真实回调对象的具体类」挂 getter——动态 dex 场景的关键
+                            hookTencentGetters(result.getClass());
+                        }
+                    });
+            XposedBridge.log(TAG + " tencent listener hooked: " + callbackClass.getName() + "#" + callbackName);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " tencent listener skip: " + t.getMessage());
+        }
+    }
+
+    /**
      * ClassLoader.loadClass 重试：位置 UI 类被加固包延迟加载时，类一出现立刻补挂。
      * 只关注微信位置相关的包前缀，不 hook 任何非微信路径。
      */
@@ -204,6 +327,8 @@ public final class WechatLocationBridge {
                     hookNativeMethods(c);
                 } else if (isTencentLocation(name)) {
                     hookTencentGetters(c);
+                } else if (isTencentManager(name)) {
+                    hookTencentManagerRequests(c);
                 }
             }
         };
@@ -249,6 +374,14 @@ public final class WechatLocationBridge {
     private static boolean isTencentLocation(String name) {
         if (name == null) return false;
         for (String candidate : TENCENT_LOC_CLASSES) {
+            if (name.equals(candidate)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isTencentManager(String name) {
+        if (name == null) return false;
+        for (String candidate : TENCENT_MANAGER_CLASSES) {
             if (name.equals(candidate)) return true;
         }
         return false;

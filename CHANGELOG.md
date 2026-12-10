@@ -1,7 +1,34 @@
 # 步道智跑 RunPilot · 版本演进与开发过程
 
-> 记录从 v1.0 到 v3.30 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 记录从 v1.0 到 v3.31 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
 > 既作为开发档案，也方便回看某个决策为什么这么定。
+
+---
+
+## v3.31 · 腾讯定位回调适配（按微信 8.0.79 新经验补齐）
+
+**背景**：用户要求继续去 GitHub/各平台深挖已有经验。发现 2026-11 的分支项目
+`Zhambur/wechatlocationbridge`（基于 MarsGao 方案），提交 `fix: adapt concrete Tencent location callbacks`
+明确补上了**微信 8.0.79** 的适配，实测环境 Android 14 + Vector 2.2 + 微信 8.0.79。
+
+**新发现的缺口**：v3.30 hook 的是 `TencentLocation` 接口/类本身的 getter。但腾讯定位的**结果对象
+往往由动态 dex 加载的是具体实现类**，直接 hook 接口 getter 可能挂不上——这正是 8.0.79 fix 要解决的。
+上游做法：hook `TencentLocationManager` 的 `requestSingleFreshLocation`/`requestLocationUpdates`，
+从 `TencentLocationListener.onLocationChanged(TencentLocation,int,String)` 回调里拿到**真实传进来的结果对象**，
+再对它的 `getClass()` 挂 getter（注释原文："The implementation may live in a dynamically loaded dex, outside the APK"）。
+
+**改动**（`WechatLocationBridge.java`）：
+- 新增 `TENCENT_MANAGER_CLASSES`（.sapp + 根包）与 `TENCENT_LISTENER_CLASS` 常量；
+- `hookTencentManagerRequests()`：用 `hookAllMethods` 按方法名批量挂请求方法，回调里识别 Listener；
+- `hookTencentListener()`：找 `onLocationChanged` 回调（精确签名优先，遍历同名方法兜底），
+  after 阶段取真实结果对象，`hookTencentGetters(result.getClass())` 对具体实现类挂 getter；
+- `installLateLoadRetry()` 增加 manager 类识别，加固包延迟加载也能补挂；
+- 编译桩 `XposedBridge` 补 `hookAllMethods`。
+
+**验证**：`bash build.sh` 编译通过（343 class files，桩类移出），v2/v3 签名正常，versionCode 50 / versionName 3.31。
+
+**边界**：8.0.79 经验来自上游真机（Android 14 + Vector 2.2），我们的环境（LSPosed/太极/VMOS）需你自己用可检查的号按下方验证步骤确认。
+小程序定位上游仍标「实验性」，发位置/朋友圈签到已验证。
 
 ---
 

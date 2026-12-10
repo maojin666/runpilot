@@ -1,7 +1,7 @@
 {
-  "versionCode": 49,
-  "versionName": "3.30",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.30.apk",
-  "changelog": "1. 微信定位桥接层（参考 GitHub 已验证方案）：补上「发送位置/朋友圈签到」的 onGetLocation 原生回调 hook，解决界面仍显示真实坐标的问题\n2. 腾讯定位类名兼容微信 8.0.72 的 .sapp 包路径，保留旧根包兼容多版本\n3. ClassLoader.loadClass + SoSoProxyUI.onResume 延迟重试，兼容微信加固包的延迟加载\n4. 只改回调入参与结果 getter，不碰 system_server / WiFi / 设备身份 / 检测绕过\n5. 彻底停用激进反检测档（无用且易自曝），冷静模式保留\n6. 保留全部既有功能",
+  "versionCode": 50,
+  "versionName": "3.31",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.31.apk",
+  "changelog": "1. 按 GitHub 2026-11 微信 8.0.79 适配经验（Zhambur Bridge 的 fix 提交）补腾讯定位回调层：hook TencentLocationManager 的 requestLocationUpdates/requestSingleFreshLocation\n2. 从 Listener 的 onLocationChanged 回调里拿到真实结果对象，再对它的具体实现类挂经纬度 getter——解决结果对象在动态 dex 里、hook 接口 getter 挂不上的问题\n3. manager 类也纳入 ClassLoader 延迟重试，兼容加固包延迟加载\n4. 权限边界不变：只改回调入参与结果 getter，不碰 system_server / WiFi / 设备身份 / 检测绕过\n5. v3.30 的 onGetLocation 原生回调、.sapp 类名、冷静模式等全部保留",
   "force": false
 }
