@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "3.23",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.23.apk",
-  "changelog": "1. 新增「透明度中心」：逐条列出申请了哪些权限、每项用途、当前是否授予、哪些可选\n2. 新增公开运行日志：权限使用与运行事件实时可读、可一键导出、可清空（只存本地，不上传）\n3. 首页新增入口；说明补充「基于大语言模型(LLM)辅助开发」与免责声明\n4. 精简日志写入，长距离运行更稳",
+  "versionCode": 43,
+  "versionName": "3.24",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.24.apk",
+  "changelog": "1. 微信定位新增「基站模拟」：让基站(MCC/MNC/LAC/CID+落点)与 GPS 指向同一位置，过掉微信多源一致性风控；默认开启，可在打卡弹窗里关闭\n2. 优化说明文案，表述更简洁平实\n3. 基站参数由坐标确定性派生，同一打卡点每次一致；所有 hook 单独兜底，失败不影响定位主流程",
   "force": false
 }

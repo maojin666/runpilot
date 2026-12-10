@@ -56,6 +56,7 @@ public final class WechatState implements LocSource {
     private double jitterM = 3.0;              // 微抖动幅度（米），0 关闭
     private float baseAccuracy = 5f;           // 基础精度
     private double baseAltitude = 32.0;        // 基础海拔（旗山校区约 30m）
+    private boolean cellSim = true;            // v3.24：基站模拟开关，默认开启
 
     private long startMs = 0L;      // 开始移动时刻
     /**
@@ -145,6 +146,8 @@ public final class WechatState implements LocSource {
 
             jitterM = o.optDouble("jitter", 3.0);
             if (jitterM < 0 || jitterM > 12) jitterM = 3.0;
+            // v3.24：基站模拟开关，缺省开启（老配置也自动受益）
+            cellSim = o.optBoolean("cellSim", true);
 
             if (Math.abs(targetLat) > 90 || Math.abs(targetLng) > 180) {
                 running = false;
@@ -266,6 +269,12 @@ public final class WechatState implements LocSource {
 
         cached = new TrackState.Fix(lat, lng, speed, bearing, accuracy, now, altitude);
         return cached;
+    }
+
+    /** v3.24：基站模拟是否开启（默认 true，由配置端写入）。 */
+    public synchronized boolean cellSimEnabled() {
+        reloadIfChanged();
+        return cellSim;
     }
 
     /** 是否有真实起点（供 UI 判断是否可渐进）。 */

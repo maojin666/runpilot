@@ -32,10 +32,11 @@ public final class WechatConfig {
      * @param startLng 真实起点 WGS84 经度
      * @param approach 渐进方式，见 APPROACH_* 常量
      * @param jitter 到达后微抖动幅度（米），0 关闭，建议 2~4
+     * @param cellSim v3.24：是否开启基站模拟（多源一致性），建议 true
      */
     public static boolean writeStatic(double lat, double lng, float accuracy,
                                       double startLat, double startLng,
-                                      String approach, double jitter) {
+                                      String approach, double jitter, boolean cellSim) {
         if (Double.isNaN(lat) || Double.isNaN(lng)) return false;
         if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
         try {
@@ -46,6 +47,7 @@ public final class WechatConfig {
             o.put("lng", lng);
             o.put("accuracy", accuracy);
             o.put("target", "com.tencent.mm");
+            o.put("cellSim", cellSim);
             // 防风控字段
             boolean hasStart = !Double.isNaN(startLat) && !Double.isNaN(startLng)
                     && Math.abs(startLat) <= 90 && Math.abs(startLng) <= 180;
@@ -64,9 +66,16 @@ public final class WechatConfig {
         }
     }
 
+    /** 兼容旧调用：完整 7 参版本，基站模拟默认开启。 */
+    public static boolean writeStatic(double lat, double lng, float accuracy,
+                                      double startLat, double startLng,
+                                      String approach, double jitter) {
+        return writeStatic(lat, lng, accuracy, startLat, startLng, approach, jitter, true);
+    }
+
     /** 兼容旧调用：无起点的静态写入。 */
     public static boolean writeStatic(double lat, double lng, float accuracy) {
-        return writeStatic(lat, lng, accuracy, Double.NaN, Double.NaN, APPROACH_INSTANT, 3.0);
+        return writeStatic(lat, lng, accuracy, Double.NaN, Double.NaN, APPROACH_INSTANT, 3.0, true);
     }
 
     /** 停止接管微信定位。 */

@@ -209,6 +209,13 @@ public class MainActivity extends Activity {
         approachGroup.addView(rbGradual);
         box.addView(approachGroup);
 
+        // v3.24：基站模拟开关。让基站与 GPS 指向同一位置，过微信多源一致性风控。
+        final CheckBox cellSimCheck = new CheckBox(this);
+        cellSimCheck.setText("基站模拟（推荐开·配合 GPS 过风控）");
+        cellSimCheck.setChecked(true);
+        cellSimCheck.setTextSize(12);
+        box.addView(cellSimCheck);
+
         final List<CampusPlaces.Place> places = CampusPlaces.load(this);
         final String[] names = new String[places.size() + 1];
         names[0] = "手动输入坐标";
@@ -299,10 +306,12 @@ public class MainActivity extends Activity {
                                 startLat = w[0];
                                 startLng = w[1];
                             }
+                            boolean cellSim = cellSimCheck.isChecked();
                             boolean ok = WechatConfig.writeStatic(w[0], w[1], 5f,
-                                    startLat, startLng, approach, 3.0);
+                                    startLat, startLng, approach, 3.0, cellSim);
                             String msg = ok
                                     ? "已启动定位打卡：" + String.format(Locale.getDefault(), "%.6f,%.6f", w[0], w[1])
+                                            + "\n基站模拟：" + (cellSim ? "开" : "关")
                                     : "写入失败，请检查存储权限";
                             if (ok && WechatConfig.APPROACH_INSTANT.equals(approach)) {
                                 msg += "\n✓ 即时到位：现在打开微信发位置就是教学楼坐标";
@@ -313,6 +322,9 @@ public class MainActivity extends Activity {
                             }
                             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
                             appendLog(msg.replace("\n", " "));
+                            TraceLog.inject(MainActivity.this, "微信定位打卡", ok,
+                                    String.format(Locale.getDefault(), "%.6f,%.6f / %s / 基站模拟=%s",
+                                            w[0], w[1], approach, cellSim ? "开" : "关"));
                         } catch (Throwable t) {
                             CrashLog.saveCrash(MainActivity.this, t);
                             Toast.makeText(MainActivity.this,

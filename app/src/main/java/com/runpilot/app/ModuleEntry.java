@@ -97,6 +97,13 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
             // 传感器行为仿真：让加速度计/陀螺仪与上报位置的速度一致，
             // 过掉「位置在动但 IMU 恒定」的交叉验证（微信/小程序常用）。
             SensorSpoof.install(state, lp);
+            // v3.24：基站模拟层。让基站(MCC/MNC/LAC/CID+落点)与 GPS 指向同一位置，
+            // 过掉微信「GPS 在打卡点、基站却在别处」的多源一致性风控。默认开启，
+            // 可在配置里 cellSim=false 关闭。
+            if (state instanceof WechatState && ((WechatState) state).cellSimEnabled()) {
+                CellTowerSpoof.install(state, lp);
+                XposedBridge.log("[RunPilot] cell tower spoof enabled");
+            }
             // 设备指纹伪装（默认关闭，需在 runpilot_device.json 显式 enabled=true）
             DeviceFingerprint.install(lp);
             markWechatHookLoaded();
