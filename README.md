@@ -57,9 +57,12 @@
 - 教学楼下拉选择 / 手动输入经纬度，GCJ-02 自动转 WGS84
 - 近距离渐进移动、远距离即时到位，30 分钟自动失效
 - 防风控：平滑移动 + 自然漂移 + 速度/精度/卫星数仿真 + 清除模拟标记
-- **基站模拟（v3.24）**：把基站 MCC/MNC/LAC/CID 与落点也改到打卡点附近，与 GPS 指向同一位置，避免微信「GPS 在打卡点、基站却在别处」的多源一致性风控；默认开启，可在打卡弹窗里关闭。参数由坐标确定性派生，不改变运营商网络的真实注册
+- **基站模拟（v3.24，v3.26 修正）**：把基站 LAC/CID 与落点改到打卡点附近，MCC/MNC 读取真实 SIM 运营商（不再硬编码），与 GPS 指向同一位置，避免微信「GPS 在打卡点、基站却在别处」的多源一致性风控；默认开启，可在打卡弹窗里关闭。不改变运营商网络的真实注册
 - 设备指纹伪装（可选，默认关闭）
+- **冷静模式（v3.26）**：账号被风控 / 需要解锁 / 日常聊天时开启，模块对微信零注入、环境完全干净；打卡弹窗一键切换，关掉并重启微信即恢复全部功能
+- **反检测强度（v3.26）**：默认标准档（只伪装静态信息）；激进档（Class.forName 等高频 hook）可选、默认关——过度 hook 反而容易被判外挂，故收敛为按需开启
 - **依赖**：必须借助 Xposed 框架（LSPosed / 太极）把本模块挂进微信进程。Shizuku 只是授权工具，不能 hook 微信；免 root 环境可用 VMOS 自带的 Xposed
+- **风险须知**：模拟定位可能被目标应用的服务端风控识别，存在账号被限制的可能；效果因机型/系统/版本而异，不作保证
 
 ## 实测范围
 
@@ -77,7 +80,7 @@ build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.25）
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.26）
 ```
 
 透明度相关源码：`TransparencyActivity.java`（权限清单与日志页）、`TraceLog.java`（本地运行日志）。
@@ -109,12 +112,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.25.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.26.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.25.apk
+adb install -r output/RunPilot-v3.26.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -126,7 +129,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.25 · versionCode 44 · 2026-12-10
+v3.26 · versionCode 45 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」

@@ -60,22 +60,39 @@ public final class WechatAntiDetect {
 
     private WechatAntiDetect() { }
 
+    /**
+     * v3.26：拆成标准档 + 激进档。标准档只保留「返回静态信息」的低频 hook
+     * （包枚举、环境变量、Build 指纹、进程列表）——这些不改变高频基础方法入口，
+     * native 反外挂扫 ArtMethod 时看不到异常。
+     *
+     * 激进档（Class.forName/loadClass/getStackTrace/Method.isNative/
+     * FileInputStream.read/BufferedReader.readLine/getDeclaredMethods 等全局 hook）
+     * 单独放在 {@link #installAggressive}，默认不装。
+     * 原因：这些方法被全 App 高频调用，hook 后入口变 native，本身就是最明显的
+     * 「被注入」特征；且微信 native 层直接 syscall 读 maps/status，这些 Java hook
+     * 根本挡不住。实测 v3.25 全装仍被判外挂，说明收益为负——故默认收敛。
+     */
     public static void install(XC_LoadPackage.LoadPackageParam lp) {
-        installClassLookup(lp);
         installPackageScan(lp);
         installFileScan(lp);
+        installEnvAndProps(lp);
+        installProcessScan(lp);
+        installShellExec(lp);
+        installPackageExtra(lp);
+        installBuildFingerprint(lp);
+        installEnvAndPropsAll(lp);
+        XposedBridge.log("[RunPilot] anti-detect installed (standard)");
+    }
+
+    /** 激进档：用户显式开启时才安装，功能保留但默认收敛。 */
+    public static void installAggressive(XC_LoadPackage.LoadPackageParam lp) {
+        installClassLookup(lp);
         installStackAndDebug(lp);
-        installMethodNative(lp);      // 微信实测：查 getStackTrace 是否变 native
-        installEnvAndProps(lp);       // CLASSPATH 环境变量 / build 指纹
-        installProcMaps(lp);          // /proc/self/maps 内容过滤（so 层读到的是内容，exists 挡不住）
-        installProcStatus(lp);        // /proc/self/status 的 TracerPid（frida/调试附着检测）
-        installProcessScan(lp);       // ActivityManager 运行中进程/任务枚举
-        installShellExec(lp);         // Runtime.exec / ProcessBuilder 查 su / getprop
-        installPackageExtra(lp);      // getPackagesForUid / getPackageInfo(String) 重载
-        installBuildFingerprint(lp);  // Build 模拟器/测试指纹
-        installEnvAndPropsAll(lp);    // getenv() / getProperties() 全量 Map 过滤
-        installReflectionScan(lp);    // getDeclaredMethods/Fields 反射探测框架成员
-        XposedBridge.log("[RunPilot] anti-detect hooks installed (extended)");
+        installMethodNative(lp);
+        installProcMaps(lp);
+        installProcStatus(lp);
+        installReflectionScan(lp);
+        XposedBridge.log("[RunPilot] anti-detect installed (aggressive, opt-in)");
     }
 
     /** 1) 反射找 Xposed 类时伪装成「类不存在」。 */

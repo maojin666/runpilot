@@ -81,7 +81,7 @@ public class ActivationGuideActivity extends Activity {
                 o.put("wechat", isInstalled("com.tencent.mm"));
                 o.put("lepao", isInstalled("com.lptiyu.tanke"));
                 o.put("a11y", checkA11y());
-                o.put("hookOk", hookReceiptValid("runpilot_wechat_hook.ok"));
+                o.put("hookOk", hookReceiptValid(".rp_wh"));
                 o.put("lepaoHookOk", hookReceiptValid("runpilot_lepao_hook.ok"));
                 o.put("checkinOn", WechatConfigState.isOn());
                 return o.toString();
@@ -146,7 +146,7 @@ public class ActivationGuideActivity extends Activity {
                 JSONObject o = new JSONObject();
                 o.put("lepao", readText("/sdcard/Download/runpilot_lepao_hook.ok"));
                 o.put("lepaoDiag", readText("/sdcard/Download/runpilot_lepao_diag.txt"));
-                o.put("wechat", readText("/sdcard/Download/runpilot_wechat_hook.ok"));
+                o.put("wechat", readText("/sdcard/Download/.rp_wh"));
                 return o.toString();
             } catch (Exception e) {
                 return "{}";

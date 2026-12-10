@@ -217,6 +217,26 @@ public class MainActivity extends Activity {
         cellSimCheck.setTextSize(12);
         box.addView(cellSimCheck);
 
+        // v3.26：风控收敛。冷静模式 = 微信零 hook（解锁/聊天时用）；
+        // 激进反检测 = 高频 hook 档（默认关，仅在标准档不够时开）。
+        final CheckBox cleanModeCheck = new CheckBox(this);
+        cleanModeCheck.setText("冷静模式（微信零注入·账号解锁/日常聊天用）");
+        cleanModeCheck.setChecked(WechatRisk.cleanMode());
+        cleanModeCheck.setTextSize(12);
+        box.addView(cleanModeCheck);
+
+        final CheckBox aggressiveCheck = new CheckBox(this);
+        aggressiveCheck.setText("激进反检测（默认关·暴露面大，谨慎开）");
+        aggressiveCheck.setChecked(WechatRisk.aggressive());
+        aggressiveCheck.setTextSize(12);
+        box.addView(aggressiveCheck);
+
+        TextView riskHint = new TextView(this);
+        riskHint.setText("账号被限/要解锁时勾「冷静模式」→ 完全退出微信重开，环境干净；打卡前取消勾选并重启微信。");
+        riskHint.setTextSize(11);
+        riskHint.setTextColor(Color.parseColor("#B54708"));
+        box.addView(riskHint);
+
         final List<CampusPlaces.Place> places = CampusPlaces.load(this);
         final String[] names = new String[places.size() + 1];
         names[0] = "手动输入坐标";
@@ -308,6 +328,21 @@ public class MainActivity extends Activity {
                                 startLng = w[1];
                             }
                             boolean cellSim = cellSimCheck.isChecked();
+                            boolean clean = cleanModeCheck.isChecked();
+                            boolean aggressive = aggressiveCheck.isChecked();
+                            // v3.26：冷静模式优先——勾了就停掉微信定位接管，写零 hook 配置
+                            if (clean) {
+                                WechatConfig.stop();
+                                boolean cm = WechatRisk.write(true, aggressive);
+                                String cmMsg = cm
+                                        ? "冷静模式已开启：请彻底杀掉微信后台再重开，环境零注入。\n打卡前回来取消勾选并重启微信。"
+                                        : "配置写入失败，请检查存储权限";
+                                Toast.makeText(MainActivity.this, cmMsg, Toast.LENGTH_LONG).show();
+                                appendLog(cmMsg.replace("\n", " "));
+                                TraceLog.inject(MainActivity.this, "微信冷静模式", cm, "clean=true, aggressive=" + aggressive);
+                                return;
+                            }
+                            boolean riskOk = WechatRisk.write(false, aggressive);
                             boolean ok = WechatConfig.writeStatic(w[0], w[1], 5f,
                                     startLat, startLng, approach, 3.0, cellSim);
                             String msg = ok

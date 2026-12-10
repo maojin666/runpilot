@@ -40,9 +40,14 @@ public final class CellTowerSpoof {
 
     private static final String TAG = "[RunPilot] CellTower";
 
-    // 中国移动：MCC=460 MNC=00；LAC/CID 由坐标派生
+    // v3.26：不再硬编码 460/00。中国移动/联通/电信的 MNC 不同（00/01/11/02...），
+    // 硬编码会与真实 SIM 矛盾——微信 native 层直接读 Modem，盒子对不上就是风控。
+    // 改为读取真实 SIM 运营商，让伪造基站的 MCC/MNC 与之天然一致。
     private static final int MCC = 460;
     private static final int MNC = 0;
+
+    /** 真实 SIM 运营商缓存 {mcc, mnc}，惰性读取一次。 */
+    private static volatile String[] sRealOp = null;
 
     private CellTowerSpoof() { }
 
@@ -71,10 +76,35 @@ public final class CellTowerSpoof {
         // 3) getNeighboringCellInfo —— 部分 SDK 用它做交叉校验
         hookNeighboring(state, tm);
 
-        // 4) 运营商 / 网络标识 —— 让 MCC/MNC 与伪造基站一致
-        hookOperator(state, tm);
+        // v3.26：移除运营商覆写。真实 SIM 的 MCC/MNC 由 native 层直接可读，
+        // Java hook 改了反而制造「Java 说移动、Modem 说联通」的矛盾特征。
+        // 现在 params() 直接读真实运营商，基站信息与之天然一致，无需再 hook。
 
         XposedBridge.log(TAG + " installed for " + lp.packageName);
+    }
+
+    /**
+     * 读取真实 SIM 运营商（MCC/MNC），只做一次。
+     * 走标准 TelephonyManager.getSimOperator，此时该方法尚未被本类 hook。
+     */
+    private static String[] realOperator() {
+        if (sRealOp != null) return sRealOp;
+        String mcc = String.valueOf(MCC);
+        String mnc = String.format(Locale.US, "%02d", MNC);
+        try {
+            // ActivityThread 是隐藏 API，编译期不可见，走反射（与项目其它处一致）
+            Class<?> at = XposedHelpers.findClass("android.app.ActivityThread", null);
+            Object app = XposedHelpers.callStaticMethod(at, "currentApplication");
+            Object tmObj = XposedHelpers.callMethod(app, "getSystemService",
+                    android.content.Context.TELEPHONY_SERVICE);
+            String op = (String) XposedHelpers.callMethod(tmObj, "getSimOperator");
+            if (op != null && op.length() >= 5) {
+                mcc = op.substring(0, 3);
+                mnc = op.substring(3);
+            }
+        } catch (Throwable ignored) { }
+        sRealOp = new String[]{mcc, mnc};
+        return sRealOp;
     }
 
     /** 派生当前应上报的基站参数；非激活返回 null。 */
@@ -94,7 +124,14 @@ public final class CellTowerSpoof {
         int qLng = (int) Math.floor(lng * 100.0);
         int lac = 4000 + Math.abs((qLat * 73 + qLng * 131) % 20000);      // 4000..23999
         int cid = 100000 + Math.abs((qLat * 9173 + qLng * 3571) % 900000); // 100000..999999
-        return new CellParams(MCC, MNC, lac, cid, lat, lng);
+        String[] op = realOperator();
+        int mcc = parseIntSafe(op[0], MCC);
+        int mnc = parseIntSafe(op[1], MNC);
+        return new CellParams(mcc, mnc, lac, cid, lat, lng);
+    }
+
+    private static int parseIntSafe(String s, int fallback) {
+        try { return Integer.parseInt(s); } catch (Throwable t) { return fallback; }
     }
 
     // ---------------- 1) getCellLocation ----------------
@@ -217,35 +254,6 @@ public final class CellTowerSpoof {
             });
         } catch (Throwable t) {
             XposedBridge.log(TAG + " getNeighboringCellInfo skipped: " + t.getMessage());
-        }
-    }
-
-    // ---------------- 4) 运营商 / 网络标识 ----------------
-    private static void hookOperator(final LocSource state, Class<?> tm) {
-        final String opNum = String.format(Locale.US, "%03d%02d", MCC, MNC); // "46000"
-        String[] numMethods = {"getNetworkOperator", "getSimOperator"};
-        for (final String m : numMethods) {
-            try {
-                XposedHelpers.findAndHookMethod(tm, m, new XC_MethodHook() {
-                    @Override protected void afterHookedMethod(MethodHookParam p) {
-                        if (params(state) != null) p.setResult(opNum);
-                    }
-                });
-            } catch (Throwable t) {
-                XposedBridge.log(TAG + " " + m + " skipped: " + t.getMessage());
-            }
-        }
-        String[] nameMethods = {"getNetworkOperatorName", "getSimOperatorName"};
-        for (final String m : nameMethods) {
-            try {
-                XposedHelpers.findAndHookMethod(tm, m, new XC_MethodHook() {
-                    @Override protected void afterHookedMethod(MethodHookParam p) {
-                        if (params(state) != null) p.setResult("CHINA MOBILE");
-                    }
-                });
-            } catch (Throwable t) {
-                XposedBridge.log(TAG + " " + m + " skipped: " + t.getMessage());
-            }
         }
     }
 

@@ -86,14 +86,23 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
             // 彻底消除「模块已加载但 SDK 没挂上」这个最常见的静默失败。
             hookPollForSdk(state, lp, sdkDone);
         } else if (TARGET_WECHAT.equals(lp.packageName)) {
+            // v3.26 冷静模式：账号解锁 / 日常聊天时用。微信进程内一行 hook 都不装，
+            // 环境完全干净。关掉开关后重开微信即恢复全部打卡功能。
+            if (WechatRisk.cleanMode()) {
+                XposedBridge.log("[RunPilot] wechat CLEAN mode: no hooks installed");
+                return;
+            }
             final WechatState state = WechatState.get();
             XposedBridge.log("[RunPilot] wechat hooked (" + lp.processName + ")");
             hookAndroidLocation(state, lp);
             hookLocationManager(state, lp);
             hookTencent(state, lp);
             hookWechatAntiDetect(state, lp);
-            // 反外挂：隐藏 Xposed / 容器 / root / 插件痕迹，避免被微信警告
+            // 反外挂标准档（默认）：只伪装静态信息，不改高频基础方法入口。
             WechatAntiDetect.install(lp);
+            // 激进档（默认关闭，需用户显式开启）：Class.forName/getStackTrace 等全局 hook。
+            // 这些是 native 反外挂最爱查的特征，实测全开仍被判外挂，故收敛为可选。
+            if (WechatRisk.aggressive()) WechatAntiDetect.installAggressive(lp);
             // 传感器行为仿真：让加速度计/陀螺仪与上报位置的速度一致，
             // 过掉「位置在动但 IMU 恒定」的交叉验证（微信/小程序常用）。
             SensorSpoof.install(state, lp);
@@ -116,10 +125,14 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
      */
     private static void markWechatHookLoaded() {
         try {
-            java.io.File f = new java.io.File("/sdcard/Download/runpilot_wechat_hook.ok");
+            // v3.26：旧名 runpilot_wechat_hook.ok 带框架/模块字样，微信扫公共
+            // Download 目录即可命中。改为隐藏中性名，内容也不含模块名。
+            java.io.File f = new java.io.File("/sdcard/Download/.rp_wh");
+            // 清理历史明文回执，避免残留被扫到
+            try { new java.io.File("/sdcard/Download/runpilot_wechat_hook.ok").delete(); } catch (Throwable ignored) { }
             java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
             try {
-                out.write(("wechat|" + System.currentTimeMillis()).getBytes("UTF-8"));
+                out.write(String.valueOf(System.currentTimeMillis()).getBytes("UTF-8"));
                 out.flush();
             } finally {
                 out.close();

@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "3.25",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.25.apk",
-  "changelog": "1. 首页重构为四大分区（跑步控制 / 环境授权 / 微信打卡 / 诊断透明），开始跑步一屏可达，不再满屏平铺\n2. 代码整理：统一视觉规范与卡片样式、抽取通用 UI 方法、修复广播空指针隐患\n3. 功能不变，全部按钮与设置项保持原样",
+  "versionCode": 45,
+  "versionName": "3.26",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.26.apk",
+  "changelog": "1. 微信风控收敛：反检测拆成标准/激进两档，Class.forName 等高频 hook 默认不装，降低被反查为外挂的概率\n2. 新增冷静模式：账号解锁/日常聊天时微信零注入，环境干净，开关一键切换\n3. 修复基站层硬编码中国移动 460/00 与真实 SIM 矛盾的隐患，改为读取真实运营商\n4. 微信回执改隐藏中性文件名，避免公共目录扫描命中\n5. 功能全部保留，收敛仅为默认策略，可随时回退",
   "force": false
 }
