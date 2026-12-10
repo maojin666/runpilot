@@ -95,17 +95,26 @@ public final class StepEngine {
      */
     public static float accelAxis(double phase) {
         double p = ((phase % PI2) + PI2) % PI2;
-        if (p < 0.15 * Math.PI) {
-            double t = p / (0.15 * Math.PI);
+        // 梯形波：陡升 → 长高位平台 → 缓降 → 摆动相。
+        // v3.28 的三角窄脉冲在低采样率(≤10Hz)下会被漏采（仿真：5Hz只数出39%）。
+        // 加宽「超阈值区间」到约 50% 占空比，让 10Hz 也能稳定捕获每个峰。
+        if (p < 0.20 * Math.PI) {
+            // 着地冲击：9.81 → 38，陡升段
+            double t = p / (0.20 * Math.PI);
             return GRAVITY + (PEAK - GRAVITY) * (float) t;
         }
-        if (p < 0.40 * Math.PI) {
-            double t = (p - 0.15 * Math.PI) / (0.25 * Math.PI);
+        if (p < 0.95 * Math.PI) {
+            // 支撑/蹬地：38 → 26 长平台（宽峰，抗低采样漏采）
+            double t = (p - 0.20 * Math.PI) / (0.75 * Math.PI);
             return PEAK - (PEAK - VALLEY) * (float) t;
         }
-        double t = (p - 0.40 * Math.PI) / (1.60 * Math.PI);
-        float base = VALLEY - (VALLEY - GRAVITY) * (float) Math.min(1.0, t * 1.6);
-        return base + 0.35f * (float) Math.sin(p * 3.0);
+        if (p < 1.25 * Math.PI) {
+            // 回落：26 → 9.81
+            double t = (p - 0.95 * Math.PI) / (0.30 * Math.PI);
+            return VALLEY - (VALLEY - GRAVITY) * (float) t;
+        }
+        // 摆动相：重力基线 + 小幅起伏（保方差，非零恒定）
+        return GRAVITY + 0.4f * (float) Math.sin(p * 3.0);
     }
 
     /** 线性加速度（去重力）：accelAxis - 9.81。乐跑若注册它判运动状态，同样有峰谷。 */
@@ -121,10 +130,12 @@ public final class StepEngine {
      */
     public static float gyroAxis(double phase, int axis) {
         double p = ((phase % PI2) + PI2) % PI2;
-        double shift = p - 0.25 * Math.PI; // 与加速度主峰同相位起振
+        // 与加速度长平台同相：加速度主峰在 [0.20π,0.95π]，摆臂角速度峰值
+        // 也落这段。用半周期正弦让峰值在 p≈0.55π（平台中段），相位差 <±80ms。
+        double shift = p - 0.55 * Math.PI;
         switch (axis) {
             case 0:
-                return (float) (2.0 * Math.sin(shift) + 0.18 * Math.sin(p * 2.0));
+                return (float) (2.0 * Math.cos(shift) + 0.18 * Math.sin(p * 2.0));
             case 1:
                 return (float) (0.9 * Math.cos(shift + 0.4) + 0.10 * Math.sin(p));
             default:

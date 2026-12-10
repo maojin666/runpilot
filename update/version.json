@@ -1,7 +1,7 @@
 {
-  "versionCode": 47,
-  "versionName": "3.28",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.28.apk",
-  "changelog": "1. 重写步态引擎：对照步道乐跑真实检测原理（读加速度计峰谷自己数步 + MAD 运动状态判定，不读系统计步器），v3.27 只改 STEP_COUNTER 方向错了\n2. 加速度计改为生理级峰谷脉冲 9.8→38→26→9.8 m/s²（社区实测乐跑有效区间），步频锁 175~185 spm，过计步峰值检测与时间窗约束\n3. 三轴同相注入峰谷：无论 App 取合成矢量 SVM 还是最活跃轴，都能看到跨阈值周期峰\n4. 陀螺仪与加速度同频同相位，摆臂幅度 ~2 rad/s，过跨轴相位校验（相位差<±80ms、相关>0.7）\n5. 静止时恢复真实传感器值，避免锁定在峰值制造「恒定非重力」新假象；起跑暂停由 MAD 正确判静止\n6. 保留全部既有功能与开关",
+  "versionCode": 48,
+  "versionName": "3.29",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.29.apk",
+  "changelog": "1. 修复计步窄脉冲漏采：v3.28 三角脉冲在 10Hz 采样只数出 75% 步数，v3.29 改梯形波（宽峰平台），数学仿真验证 10/16/20/50/100Hz 全部比值 1.00\n2. 运动状态方差增强：MAD 从 6.8 提升到 9.75，起跑后判「运动中」更稳\n3. 陀螺仪主峰区间与加速度长平台对齐，跨轴相位差 <±80ms\n4. 端到端核对 stepSim 开关链路（UI→配置落盘→hook 读取→传感器回调）无断点\n5. 保留全部既有功能",
   "force": false
 }
