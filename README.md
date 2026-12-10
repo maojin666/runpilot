@@ -59,8 +59,9 @@
 - 防风控：平滑移动 + 自然漂移 + 速度/精度/卫星数仿真 + 清除模拟标记
 - **基站模拟（v3.24，v3.26 修正）**：把基站 LAC/CID 与落点改到打卡点附近，MCC/MNC 读取真实 SIM 运营商（不再硬编码），与 GPS 指向同一位置，避免微信「GPS 在打卡点、基站却在别处」的多源一致性风控；默认开启，可在打卡弹窗里关闭。不改变运营商网络的真实注册
 - 设备指纹伪装（可选，默认关闭）
+- **定位桥接层（v3.30，参考 GitHub 已验证方案）**：补齐三条此前缺失的 hook 链路——①「发送位置/朋友圈签到」的 `onGetLocation` 原生回调；②微信 8.0.72 腾讯定位的 `.sapp` 包路径；③ `ClassLoader` 延迟重试兼容加固包延迟加载。只改回调入参与结果 getter，不碰 system_server / WiFi / 设备身份 / 检测绕过。发位置/朋友圈签到在微信 8.0.72 已由上游方案验证；小程序定位仍属实验性
 - **冷静模式（v3.26）**：账号被风控 / 需要解锁 / 日常聊天时开启，模块对微信零注入、环境完全干净；打卡弹窗一键切换，关掉并重启微信即恢复全部功能
-- **反检测强度（v3.26）**：默认标准档（只伪装静态信息）；激进档（Class.forName 等高频 hook）可选、默认关——过度 hook 反而容易被判外挂，故收敛为按需开启
+- **反检测强度（v3.30 起）**：只保留标准档（静态信息伪装）；激进档（Class.forName 等高频 hook）已彻底停用——经 GitHub 已验证方案印证，这类 hook 既无用又是 native 反外挂最爱查的自曝特征，定位成功靠的是精准 hook 对的点而非堆反检测
 - **依赖**：必须借助 Xposed 框架（LSPosed / 太极）把本模块挂进微信进程。Shizuku 只是授权工具，不能 hook 微信；免 root 环境可用 VMOS 自带的 Xposed
 - **风险须知**：模拟定位可能被目标应用的服务端风控识别，存在账号被限制的可能；效果因机型/系统/版本而异，不作保证
 
@@ -121,12 +122,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.29.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.30.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.29.apk
+adb install -r output/RunPilot-v3.30.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -138,7 +139,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.29 · versionCode 48 · 2026-12-10
+v3.30 · versionCode 49 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」

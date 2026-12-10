@@ -1,0 +1,256 @@
+package com.runpilot.app;
+
+import android.os.Bundle;
+
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 微信定位桥接层（v3.30）。
+ *
+ * 参考 GitHub 上经过微信 8.0.72 真实验证的两个方案重写：
+ *   - MarsGao/WeChatLocationBridge（原生定位回调适配）
+ *   - wuxiaosu/XposedWechatHelper（腾讯定位 SDK hook 点）
+ *
+ * 背景：旧版 RunPilot 只 hook 了 android.location 与 com.tencent.map.geolocation.TencentLocation
+ * 的 getter，存在三个硬缺口：
+ *   1) 微信「发送位置 / 朋友圈签到」走的是微信自己的 onGetLocation 回调，不在旧 hook 链路里，
+ *      所以界面仍显示真实坐标；
+ *   2) 微信 8.0.72 的腾讯定位类在 com.tencent.map.geolocation.sapp 包（多了 .sapp），
+ *      旧版类名找不到，静默跳过；
+ *   3) 微信是重加固 App，位置 UI 类在打开定位界面时才加载，必须做 ClassLoader 延迟重试。
+ *
+ * 权限边界（与 GitHub 已验证方案一致，也与 v3.26 收敛方向一致）：
+ *   - 只改「回调入参 / 结果对象的经纬度 getter」，不改请求、不改系统服务；
+ *   - 不碰 system_server、不碰 WiFi/BSSID、不改设备身份、不做检测绕过；
+ *   - 只在 com.tencent.mm 进程内工作（由调用方 ModuleEntry 保证）。
+ *
+ * 坐标系：微信原生 onGetLocation 与腾讯 SDK 均使用 GCJ-02，注入前由 WGS84 转换。
+ */
+public final class WechatLocationBridge {
+
+    private static final String TAG = "[RunPilot] WXBridge";
+
+    /** 微信原生发送位置 / 朋友圈签到回调所在的混淆包前缀。 */
+    private static final String[] NATIVE_PREFIXES = {
+            "com.tencent.mm.plugin.location.ui.impl.",
+            "com.tencent.mm.plugin.nearlife.ui."
+    };
+
+    /** 微信原生回调的候选混淆类名（8.0.72 实测，按版本可能变化，靠前缀 + 签名兜底）。 */
+    private static final String[] NATIVE_CANDIDATES = {
+            "com.tencent.mm.plugin.location.ui.impl.k1",
+            "com.tencent.mm.plugin.location.ui.impl.u2",
+            "com.tencent.mm.plugin.location.ui.impl.k0",
+            "com.tencent.mm.plugin.location.ui.impl.j1",
+            "com.tencent.mm.plugin.location.ui.impl.t2",
+            "com.tencent.mm.plugin.nearlife.ui.j"
+    };
+
+    /** 腾讯定位 SDK 结果类：新版在 .sapp 子包，旧版在根包，两者都挂。 */
+    private static final String[] TENCENT_LOC_CLASSES = {
+            "com.tencent.map.geolocation.sapp.TencentLocation",
+            "com.tencent.map.geolocation.TencentLocation"
+    };
+
+    /** 打开位置界面时会经过的 SOSO 地图代理页，用它做二次补挂。 */
+    private static final String SOSO_PROXY = "com.tencent.mm.plugin.location_soso.SoSoProxyUI";
+
+    /** 已 hook 的方法签名去重键，避免 loadClass 重试时重复安装。 */
+    private final Set<String> hooked = ConcurrentHashMap.newKeySet();
+
+    private final LocSource state;
+    private final XC_LoadPackage.LoadPackageParam lp;
+
+    public WechatLocationBridge(LocSource state, XC_LoadPackage.LoadPackageParam lp) {
+        this.state = state;
+        this.lp = lp;
+    }
+
+    /** 安装全部桥接 hook。 */
+    public void install() {
+        // 1) 已知类名立即挂（类可能还没加载，失败也没关系，后面靠 loadClass 重试）
+        installKnown();
+        // 2) ClassLoader.loadClass 重试：类一出现就挂
+        installLateLoadRetry();
+        // 3) 进入位置界面时再全量补挂一次（加固包类名延迟解析的最终兜底）
+        installSosoRetry();
+        XposedBridge.log(TAG + " installed (native callback + tencent sapp + late-load retry)");
+    }
+
+    private void installKnown() {
+        for (String name : NATIVE_CANDIDATES) {
+            hookNativeIfPresent(name);
+        }
+        for (String name : TENCENT_LOC_CLASSES) {
+            hookTencentIfPresent(name);
+        }
+    }
+
+    /** 对已加载的类尝试挂原生回调（找不到类就跳过，交给重试机制）。 */
+    private void hookNativeIfPresent(String name) {
+        try {
+            Class<?> c = XposedHelpers.findClass(name, lp.classLoader);
+            if (c != null) hookNativeMethods(c);
+        } catch (Throwable ignored) {
+            // 延迟加载，正常现象
+        }
+    }
+
+    private void hookTencentIfPresent(String name) {
+        try {
+            Class<?> c = XposedHelpers.findClass(name, lp.classLoader);
+            if (c != null) hookTencentGetters(c);
+        } catch (Throwable ignored) {
+            // 延迟加载，正常现象
+        }
+    }
+
+    /**
+     * 微信原生发送位置回调：
+     *   boolean onGetLocation(boolean success, float lng, float lat, int accuracy, double d4, double d5, double d6)
+     * 命中签名后把 success 置 true、lng/lat 换成目标坐标（GCJ-02）。
+     * 只改入参，不碰方法本身逻辑，不碰系统服务。
+     */
+    private void hookNativeMethods(final Class<?> type) {
+        Method[] methods;
+        try {
+            methods = type.getDeclaredMethods();
+        } catch (Throwable t) {
+            return;
+        }
+        for (Method m : methods) {
+            if (!matchesNativeCallback(m)) continue;
+            final String key = "native|" + type.getName() + "|" + m.getName();
+            if (!hooked.add(key)) continue;
+            try {
+                XposedHelpers.findAndHookMethod(type, m.getName(),
+                        boolean.class, float.class, float.class, int.class,
+                        double.class, double.class, double.class,
+                        new XC_MethodHook() {
+                            @Override protected void beforeHookedMethod(MethodHookParam p) {
+                                TrackState.Fix f = state.current();
+                                if (f == null || p.args == null || p.args.length != 7) return;
+                                double[] gcj = GeoUtils.wgs84ToGcj02(f.lat, f.lng);
+                                // GitHub 已验证：args[0]=成功标志, args[1]=经度, args[2]=纬度
+                                p.args[0] = Boolean.TRUE;
+                                p.args[1] = Float.valueOf((float) gcj[1]);
+                                p.args[2] = Float.valueOf((float) gcj[0]);
+                            }
+                        });
+                XposedBridge.log(TAG + " native callback hooked: " + type.getName() + "#" + m.getName());
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + " native hook skip " + m.getName() + ": " + t.getMessage());
+            }
+        }
+    }
+
+    /** 严格匹配 GitHub 验证的 7 参数签名，避免误 hook 其它同名方法。 */
+    private static boolean matchesNativeCallback(Method m) {
+        if (!"onGetLocation".equals(m.getName())) return false;
+        if (Modifier.isStatic(m.getModifiers())) return false;
+        if (m.getReturnType() != boolean.class) return false;
+        Class<?>[] p = m.getParameterTypes();
+        if (p.length != 7) return false;
+        return p[0] == boolean.class && p[1] == float.class && p[2] == float.class
+                && p[3] == int.class && p[4] == double.class && p[5] == double.class
+                && p[6] == double.class;
+    }
+
+    /**
+     * 腾讯定位 SDK（.sapp / 根包）结果 getter。只改返回值，不改请求、不改 SDK 内部缓存。
+     */
+    private void hookTencentGetters(final Class<?> type) {
+        hookGetLatLng(type, "getLatitude", true);
+        hookGetLatLng(type, "getLongitude", false);
+    }
+
+    private void hookGetLatLng(final Class<?> type, final String method, final boolean latitude) {
+        final String key = "tencent|" + type.getName() + "|" + method;
+        if (!hooked.add(key)) return;
+        try {
+            XposedHelpers.findAndHookMethod(type, method, new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam p) {
+                    TrackState.Fix f = state.current();
+                    if (f == null) return;
+                    double[] gcj = GeoUtils.wgs84ToGcj02(f.lat, f.lng);
+                    p.setResult(Double.valueOf(latitude ? gcj[0] : gcj[1]));
+                }
+            });
+            XposedBridge.log(TAG + " tencent getter hooked: " + type.getName() + "#" + method);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " tencent getter skip " + method + ": " + t.getMessage());
+        }
+    }
+
+    /**
+     * ClassLoader.loadClass 重试：位置 UI 类被加固包延迟加载时，类一出现立刻补挂。
+     * 只关注微信位置相关的包前缀，不 hook 任何非微信路径。
+     */
+    private void installLateLoadRetry() {
+        XC_MethodHook retry = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam p) {
+                if (!(p.result instanceof Class)) return;
+                Class<?> c = (Class<?>) p.result;
+                String name = c.getName();
+                if (isNativePackage(name)) {
+                    hookNativeMethods(c);
+                } else if (isTencentLocation(name)) {
+                    hookTencentGetters(c);
+                }
+            }
+        };
+        try {
+            XposedHelpers.findAndHookMethod(ClassLoader.class, "loadClass",
+                    String.class, boolean.class, retry);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " loadClass(boolean) retry skip: " + t.getMessage());
+        }
+        try {
+            XposedHelpers.findAndHookMethod(ClassLoader.class, "loadClass",
+                    String.class, retry);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " loadClass retry skip: " + t.getMessage());
+        }
+    }
+
+    /** 进入 SOSO 位置代理页时全量补挂一次，兜底加固包的极端延迟加载。 */
+    private void installSosoRetry() {
+        XC_MethodHook rehook = new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam p) {
+                installKnown();
+            }
+        };
+        try {
+            XposedHelpers.findAndHookMethod(SOSO_PROXY, lp.classLoader,
+                    "onCreate", Bundle.class, rehook);
+        } catch (Throwable ignored) { }
+        try {
+            XposedHelpers.findAndHookMethod(SOSO_PROXY, lp.classLoader,
+                    "onResume", rehook);
+        } catch (Throwable ignored) { }
+    }
+
+    private static boolean isNativePackage(String name) {
+        if (name == null) return false;
+        for (String prefix : NATIVE_PREFIXES) {
+            if (name.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isTencentLocation(String name) {
+        if (name == null) return false;
+        for (String candidate : TENCENT_LOC_CLASSES) {
+            if (name.equals(candidate)) return true;
+        }
+        return false;
+    }
+}

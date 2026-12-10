@@ -1,7 +1,39 @@
 # 步道智跑 RunPilot · 版本演进与开发过程
 
-> 记录从 v1.0 到 v3.29 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 记录从 v1.0 到 v3.30 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
 > 既作为开发档案，也方便回看某个决策为什么这么定。
+
+---
+
+## v3.30 · 微信定位桥接层（参考 GitHub 已验证方案修复三条缺失链路）
+
+**用户反馈**：去 GitHub 参考已有经验，针对微信定位问题找解决办法。
+
+**诊断**：把 GitHub 上经微信 8.0.72 真实验证的方案（`MarsGao/WeChatLocationBridge`、`wuxiaosu/XposedWechatHelper`）
+与当前代码逐条对照，发现旧版微信定位存在三个硬缺口，都不是风控问题，是 hook 点根本没覆盖：
+1. **发位置/朋友圈签到没 hook**：微信原生地图走 `onGetLocation(boolean,float,float,int,double,double,double)` 回调，
+   旧版只 hook 了 `android.location` 与 `TencentLocation` getter，没碰这条链路，界面仍显示真实坐标；
+2. **腾讯定位类名错**：微信 8.0.72 的实际类是 `com.tencent.map.geolocation.sapp.TencentLocation`（多 `.sapp`），
+   旧版只 hook 根包 `com.tencent.map.geolocation.TencentLocation`，找不到类 → 静默跳过；
+3. **无延迟重试**：微信重加固，位置 UI 类要点开定位界面才加载，旧版没有 `ClassLoader.loadClass` 重试，
+   类没出现时 hook 直接失败。
+
+关键印证：GitHub 那套**验证过的**微信定位方案根本不做 `Class.forName`/`getStackTrace` 这类高频反检测 hook——
+它们既无用又是 native 反外挂最爱查的自曝特征（v3.26 被判外挂正源于此）。**定位能成功靠的是精准 hook 对的点，
+不是堆反检测**。旧版既堆了没用的反检测，又漏了真正该 hook 的点，两头落空。
+
+**改动**：
+- 新增 `WechatLocationBridge.java`：
+  - 按 GitHub 验证签名严格匹配并 hook `onGetLocation` 7 参数回调，`args[0]=true`、`args[1]=经度`、`args[2]=纬度`（GCJ-02）；
+  - 同时 hook `.sapp` 与根包两处 `TencentLocation#getLatitude/getLongitude`，兼容多版本；
+  - `ClassLoader.loadClass(String[,boolean])` + `SoSoProxyUI.onCreate/onResume` 双重延迟重试，加固包类一出现立刻补挂；
+  - 权限边界：只改回调入参与结果 getter，不碰 system_server / WiFi/BSSID / 设备身份 / 检测绕过；用 Set 去重避免重复 hook。
+- `ModuleEntry` 微信分支接入桥接层；激进反检测档彻底停用（代码保留可手动回退，不再安装）。
+
+**验证**：`bash build.sh` 编译通过，v2/v3 签名正常（证书指纹与历史一致，升级无签名冲突），versionCode 49 / versionName 3.30。
+
+**如实边界**：该桥接层解决的是「定位数据没写对」的问题；账号级风控（IP 属地、设备画像、举报历史）客户端够不着，
+仍需冷静模式 + 时间恢复。GitHub 方案把小程序定位标为「实验性」，发位置/朋友圈签到在 8.0.72 已验证。
 
 ---
 

@@ -102,12 +102,19 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
             hookAndroidLocation(state, lp);
             hookLocationManager(state, lp);
             hookTencent(state, lp);
+            // v3.30：微信定位桥接层。补上旧版缺的三条链路——
+            //   ①「发送位置/朋友圈签到」的 onGetLocation 原生回调（旧版完全没 hook）；
+            //   ② 腾讯定位 .sapp 包名（8.0.72 实际类路径）；
+            //   ③ ClassLoader 延迟重试，兼容加固包的延迟加载。
+            // 只改回调入参与结果 getter，不碰 system_server / WiFi / 设备身份 / 检测绕过。
+            new WechatLocationBridge(state, lp).install();
             hookWechatAntiDetect(state, lp);
             // 反外挂标准档（默认）：只伪装静态信息，不改高频基础方法入口。
             WechatAntiDetect.install(lp);
-            // 激进档（默认关闭，需用户显式开启）：Class.forName/getStackTrace 等全局 hook。
-            // 这些是 native 反外挂最爱查的特征，实测全开仍被判外挂，故收敛为可选。
-            if (WechatRisk.aggressive()) WechatAntiDetect.installAggressive(lp);
+            // v3.30：激进档彻底停用。GitHub 上经微信 8.0.72 验证的定位方案根本不做
+            // Class.forName/getStackTrace 这类高频 hook——它们既无用又是 native 反外挂
+            // 最爱查的自曝特征（v3.26 被判外挂即源于此）。代码保留可手动回退，但不再安装。
+            // if (WechatRisk.aggressive()) WechatAntiDetect.installAggressive(lp);
             // 传感器行为仿真：让加速度计/陀螺仪与上报位置的速度一致，
             // 过掉「位置在动但 IMU 恒定」的交叉验证（微信/小程序常用）。
             SensorSpoof.install(state, lp);
