@@ -42,7 +42,6 @@ xposed-api/                           Xposed 编译期桩（不进 dex）
 build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
-远程代操作/                             ADB 一键脚本（二进制工具不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
 CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.21）
 *.md                                  使用与适配文档
