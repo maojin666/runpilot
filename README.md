@@ -64,12 +64,14 @@
 - **依赖**：必须借助 Xposed 框架（LSPosed / 太极）把本模块挂进微信进程。Shizuku 只是授权工具，不能 hook 微信；免 root 环境可用 VMOS 自带的 Xposed
 - **风险须知**：模拟定位可能被目标应用的服务端风控识别，存在账号被限制的可能；效果因机型/系统/版本而异，不作保证
 
-### 三、乐跑步数 + 传感器仿真（v3.27）
+### 三、乐跑步数 + 传感器仿真（v3.28，按乐跑真实原理重写）
 
-- **步数仿真**：系统计步器（STEP_COUNTER）步数 = 已跑里程 ÷ 步幅（步幅随配速 0.85~1.33m），与 GPS 里程严格自洽、单调不减，过掉乐跑「里程涨了步数没动」的交叉校验
-- **陀螺仪/加速度同源**：波形相位由步频对墙钟积分得到，与上报步数共用同一频率源，杜绝「GPS 在跑但 IMU 恒定」
-- 跑步配置卡片有「步数+陀螺仪仿真」开关，默认开、可关闭回退
-- **边界**：只覆盖走 Java 传感器回调的 App；native 层直接读 `/dev/sensor` 或服务端步态画像无法覆盖，效果以实机验证为准
+- **核心原理**：步道乐跑监听加速度计（TYPE_ACCELEROMETER）自己用峰谷数步，并用运动状态（MAD/方差）判「是否真的在动」，不读系统计步器。v3.27 只改 STEP_COUNTER 是无效方向
+- **生理级峰谷**：加速度计生成 9.8→38→26→9.8 m/s² 的真实跑步脉冲（模拟器社区实测乐跑有效区间 9.8→40→30→9.8），步频锁 175~185 spm，过计步峰值检测 + 0.2~2.0s 时间窗约束；三轴同相注入，取 SVM 或最活跃轴都能检测到
+- **陀螺仪跨轴校验**：与加速度同频同相位，摆臂幅度 ~2 rad/s，过「峰值前后 200ms 内角速度 ≥15°/s、相位差 <±80ms、相关 >0.7」的校验
+- **静止保护**：起跑前/暂停时恢复真实传感器值，让 MAD 正确判静止，避免锁定在峰值制造新假象
+- 跑步配置卡片有「步数+陀螺仪仿真」开关，默认开、可关闭回退；STEP_COUNTER 保留为微信兼容层
+- **边界**：只覆盖走 Java 传感器回调的 App；native 层直接读 `/dev/sensor` 或服务端步态画像（配速-步频一致性）无法覆盖，效果以实机验证为准
 
 ## 实测范围
 
@@ -87,7 +89,7 @@ build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.27）
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.28）
 ```
 
 透明度相关源码：`TransparencyActivity.java`（权限清单与日志页）、`TraceLog.java`（本地运行日志）。
@@ -119,12 +121,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.27.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.28.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.27.apk
+adb install -r output/RunPilot-v3.28.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -136,7 +138,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.27 · versionCode 46 · 2026-12-10
+v3.28 · versionCode 47 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」

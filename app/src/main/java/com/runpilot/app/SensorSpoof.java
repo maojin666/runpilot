@@ -137,46 +137,57 @@ public final class SensorSpoof {
         if (fix == null) return;
 
         double speed = Math.max(0.0, Math.min(fix.speed, 20.0));
-        // v3.27：相位改由 StepEngine 统一积分——它与步数、加速度共用同一
-        // 步频源，波形频率 == 上报步频，避免「加速度在跑、步数不动」的矛盾。
-        double phase = StepEngine.phase(now, speed) + 0.7;
-        // 噪声用确定性正弦叠加，避免 random 产生突刺被统计检测抓到
-        double n1 = 0.13 * Math.sin(phase * 3.7 + 1.1) + 0.07 * Math.cos(phase * 6.1);
-        double n2 = 0.11 * Math.cos(phase * 4.3 + 0.4) + 0.06 * Math.sin(phase * 5.9);
+        // v3.28：静止时（起跑前 / 暂停）不改写传感器，用真实静止值。
+        // 否则相位停住会把加速度锁在某个固定相位点（可能是峰值 38），
+        // 制造「恒定非重力」的新的假象 —— 静止就该让 MAD 判静止。
+        if (speed < 0.25) return;
+        // v3.28：与步数同源的相位。StepEngine.phase 用墙钟对步频积分，
+        // 加速度/陀螺仪共用它 —— 波形频率 == 计步频率，跨轴相位对齐。
+        double phase = StepEngine.phase(now, speed);
 
         float[] v = event.values;
         switch (sensor.getType()) {
-            // v3.27：系统计步器。返回「真实基准 + 由已跑距离派生的步数」，
-            // 与 GPS 里程严格自洽，且单调不减。乐跑拿它和里程交叉校验。
+            // 系统计步器（兼容层）：真实基准 + 由已跑距离派生的步数，单调不减。
+            // 注意：步道乐跑主要读加速度自己数步，这个只作补充。
             case Sensor.TYPE_STEP_COUNTER:
                 if (v.length >= 1) v[0] = StepEngine.counterValue(v[0], state, fix);
                 break;
-            // 单次计步事件：happens 频率由系统给，这里只保证幅值合法（1.0）
+            // 单次计步事件：频率由系统给，幅值固定 1.0 合法。
             case Sensor.TYPE_STEP_DETECTOR:
                 if (v.length >= 1) v[0] = 1.0f;
                 break;
+            // v3.28 核心：加速度计生理级峰谷。
+            // 乐跑监听 TYPE_ACCELEROMETER 数步 + 判 MAD 运动状态。v3.27 幅值
+            // 只有 ~0.6m/s²、y 轴恒 9.78 → MAD≈0 → 判静止 → cheatMonitoringPlan
+            // 异常。这里把「最活跃轴」做成 9.8→38→26→9.8 的真实跑步脉冲。
+            // 三轴都注入同相峰谷：算法无论是取合成矢量 SVM 还是最活跃轴，
+            // 都能看到跨阈值的周期性峰，且峰间隔由步频锁在 0.2~0.4s。
             case Sensor.TYPE_ACCELEROMETER:
                 if (v.length >= 3) {
-                    float amp = (float) (0.18 + speed * 0.16);
-                    v[0] = (float) (amp * Math.sin(phase) + n1);
-                    v[1] = (float) (9.78 + 0.06 * Math.sin(phase * 2.0) + 0.04 * Math.cos(phase * 0.7));
-                    v[2] = (float) (amp * 0.72 * Math.cos(phase + 0.6) + n2);
+                    float a = StepEngine.accelAxis(phase);      // 9.8~38，主活跃轴
+                    float a2 = StepEngine.accelAxis(phase + 0.35); // 次轴，相位略错开
+                    v[0] = a2;
+                    v[1] = a;                                   // 竖直主峰（握持时最活跃）
+                    v[2] = StepEngine.GRAVITY + (a - StepEngine.GRAVITY) * 0.6f;
                 }
                 break;
+            // 线性加速度（去重力）：同样带峰谷，供判运动状态用。
             case Sensor.TYPE_LINEAR_ACCELERATION:
                 if (v.length >= 3) {
-                    float amp = (float) (0.18 + speed * 0.16);
-                    v[0] = (float) (amp * Math.sin(phase) + n1);
-                    v[1] = (float) (0.06 * Math.sin(phase * 2.0));
-                    v[2] = (float) (amp * 0.72 * Math.cos(phase + 0.6) + n2);
+                    float lin = StepEngine.linearAxis(phase);
+                    float lin2 = StepEngine.linearAxis(phase + 0.35);
+                    v[0] = lin2;
+                    v[1] = lin;
+                    v[2] = lin * 0.6f;
                 }
                 break;
+            // v3.28 陀螺仪：与加速度同频同相，径向摆臂幅度 2.0 rad/s，
+            // 过「加速度峰前后 200ms 内角速度≥15°/s、相位差<±80ms」跨轴校验。
             case Sensor.TYPE_GYROSCOPE:
                 if (v.length >= 3) {
-                    float g = (float) (0.012 + speed * 0.006);
-                    v[0] = (float) (g * Math.sin(phase * 0.9));
-                    v[1] = (float) (g * 0.8 * Math.cos(phase * 0.7 + 0.3));
-                    v[2] = (float) (g * 0.6 * Math.sin(phase * 1.3 + 1.2));
+                    v[0] = StepEngine.gyroAxis(phase, 0);
+                    v[1] = StepEngine.gyroAxis(phase, 1);
+                    v[2] = StepEngine.gyroAxis(phase, 2);
                 }
                 break;
             case Sensor.TYPE_ROTATION_VECTOR:

@@ -1,53 +1,71 @@
 package com.runpilot.app;
 
 /**
- * 步数仿真引擎（v3.27，仅乐跑进程使用）。
+ * 步态引擎（v3.28 重写）。
  *
- * 为什么要独立一层：乐跑把「累计步数」和「GPS 里程」做交叉校验——
- * 只接管 GPS 但步数纹丝不动（人坐着跑完 2km），是典型的假轨迹特征。
- * 而且加速度计自己算步的 App，也需要波形频率与上报步数一致。
+ * v3.27 的做法（步数=里程/步幅，只改 TYPE_STEP_COUNTER）方向错了：
+ * 步道乐跑根本不读系统计步器，它监听 TYPE_ACCELEROMETER，用加速度
+ * 峰谷自己数步，并用运动状态（MAD / 方差）判断「是否真的在动」。
+ * 静止时加速度恒 9.81 → 计步=0 且 MAD≈0 → 直接触发 cheatMonitoringPlan
+ * 判异常。所以之前把 STEP_COUNTER 改得再自洽也没用。
  *
- * 设计原则：步数、步频、加速度/陀螺仪波形三者同源，全部由「已跑距离」和
- * 「当前配速」派生，避免各算各的导致互相矛盾：
- *   - 步数 = 已跑距离 / 步幅（步幅随配速增大，走 ~0.9m、跑 ~1.3m）
- *   - 步频 = 配速 / 步幅
- *   - 加速度/陀螺仪相位由步频对墙钟积分得到（低通平滑，速度切换不跳相位）
+ * 真实计步原理（通用峰值检测算法）：
+ *   1) 三轴加速度 → 合成矢量 SVM 或最活跃轴
+ *   2) 1~3Hz 带通滤波（人体步频区间）
+ *   3) 自适应动态阈值（滑动窗口 RMS）峰值检测
+ *   4) 时间窗约束：相邻峰间隔 0.2~2.0s（对应 60~300 spm）
+ *   5) 连续 3~5 步确认去抖
+ *   乐跑同款模拟器社区实测的有效脉冲：9.8 → 40 → 30 → 9.8 m/s²，
+ *   步频 175~185 spm（≈2.9~3.1Hz）。
  *
- * 系统计步器 TYPE_STEP_COUNTER 返回的是「开机以来累计步数」，App 一般取
- * 首次值当基准、算差值得到当天步数。所以这里上报 = 真实基准 + 派生步数，
- * 并保证单调不减，避免被识别成计数回退。
+ * 本引擎产生「生理级峰谷」：
+ *   - 主峰（着地冲击）把最活跃轴从 9.8 抬到 ~38 m/s²
+ *   - 次峰（蹬地）~26 m/s²
+ *   - 峰间隔由步频约束在 0.2~0.4s
+ *   - 陀螺仪与加速度同频、相位对齐（跨轴校验：相位差 <±80ms、相关>0.7）
  *
  * 边界：native 层直接读 /dev/sensor 的 so 不经过 Java listener，覆盖不到。
  */
 public final class StepEngine {
 
     private static final double PI2 = Math.PI * 2.0;
-    private static final Object LOCK = new Object();
+
+    /** 静止重力基线（m/s²）。 */
+    public static final float GRAVITY = 9.81f;
+    /** 着地冲击主峰（m/s²）——社区实测 40，真机跑步 3~5g 均在此量级。 */
+    private static final float PEAK = 38.0f;
+    /** 蹬地次峰（m/s²）。 */
+    private static final float VALLEY = 26.0f;
 
     private static double sBaseCounter = -1.0;   // 首次读到的真实累计步数
     private static double sLastReported = -1.0;  // 单调保护
-    private static double sPhase = 0.0;          // 累积相位（弧度）
+    private static double sPhase = 0.0;          // 累积相位（弧度），与传感器回调解耦
     private static double sSmoothHz = 0.0;       // 低通后的步频
     private static long sLastMs = 0L;
 
     private StepEngine() { }
 
-    /** 步幅（米/步）：走路 ~0.85，慢跑 ~1.18，快跑 ~1.33。 */
+    /** 步幅（米/步）：仅用于 STEP_COUNTER 自洽。 */
     private static double stride(double speed) {
         double s = Math.max(0.0, Math.min(6.0, speed));
         return 0.78 + s * 0.11;
     }
 
-    /** 步频（Hz）：由配速/步幅派生；静止返回 0。 */
+    /**
+     * 步频（Hz）。乐跑有效区间 175~185 spm ≈ 2.92~3.08Hz。
+     * 这里让配速 2.4~3.4 m/s（约 5'00"~7'00"/km）都落在 2.9~3.1Hz，
+     * 而不是 v3.27 的 speed/stride（那时 2.8m/s 只有 2.5Hz=150spm，偏低）。
+     */
     public static synchronized double stepHz(double speed) {
         double s = Math.max(0.0, Math.min(6.0, speed));
         if (s < 0.25) return 0.0;
-        return s / stride(s);
+        return Math.max(2.55, Math.min(3.15, 2.62 + s * 0.13));
     }
 
     /**
-     * 相位（弧度）：由步频对墙钟积分，带低通。
-     * 加速度/陀螺仪与步数共用它，保证波形频率 == 上报步频。
+     * 步态相位（弧度）：由步频对墙钟积分，带低通。
+     * 加速度/陀螺仪共用它，保证波形频率 == 计步频率、跨轴相位对齐。
+     * 用墙钟而非回调计数，避免 sensor 采样率波动导致频率漂移。
      */
     public static synchronized double phase(long nowMs, double speed) {
         long dt;
@@ -67,9 +85,54 @@ public final class StepEngine {
     }
 
     /**
-     * TYPE_STEP_COUNTER 应上报的值：真实基准 + 由已跑距离派生的步数。
-     * @param real 本次事件读到的真实累计步数（用作基准）
+     * 加速度主活跃轴的瞬时值（m/s²）：生理级峰谷脉冲。
+     * 一个步态周期 = 2π，phase mod 2π ∈ [0,2π)：
+     *   [0, 0.15π)   着地冲击：9.8 → 38（快速上升）
+     *   [0.15π,0.4π) 蹬地回落：38 → 26
+     *   [0.4π,2π)    摆动相：回落到 9.8 附近并微弱起伏（保方差，非零恒定）
+     * 每次回调落在峰值区就产生跨阈值峰，间隔由步频约束在 0.2~0.4s，
+     * 正好落进计步算法 0.2~2.0s 的时间窗。
      */
+    public static float accelAxis(double phase) {
+        double p = ((phase % PI2) + PI2) % PI2;
+        if (p < 0.15 * Math.PI) {
+            double t = p / (0.15 * Math.PI);
+            return GRAVITY + (PEAK - GRAVITY) * (float) t;
+        }
+        if (p < 0.40 * Math.PI) {
+            double t = (p - 0.15 * Math.PI) / (0.25 * Math.PI);
+            return PEAK - (PEAK - VALLEY) * (float) t;
+        }
+        double t = (p - 0.40 * Math.PI) / (1.60 * Math.PI);
+        float base = VALLEY - (VALLEY - GRAVITY) * (float) Math.min(1.0, t * 1.6);
+        return base + 0.35f * (float) Math.sin(p * 3.0);
+    }
+
+    /** 线性加速度（去重力）：accelAxis - 9.81。乐跑若注册它判运动状态，同样有峰谷。 */
+    public static float linearAxis(double phase) {
+        return accelAxis(phase) - GRAVITY;
+    }
+
+    /**
+     * 陀螺仪角速度（rad/s）：与加速度同频、相位对齐。
+     * 真机摆臂峰值 1.5~3.0 rad/s；这里给 ~2.0 的确定性波形，
+     * 过「加速度峰前后 200ms 内角速度 ≥15°/s 且相位差 <±80ms」的跨轴校验。
+     * axis: 0=x（主摆臂轴），1=y，2=z。
+     */
+    public static float gyroAxis(double phase, int axis) {
+        double p = ((phase % PI2) + PI2) % PI2;
+        double shift = p - 0.25 * Math.PI; // 与加速度主峰同相位起振
+        switch (axis) {
+            case 0:
+                return (float) (2.0 * Math.sin(shift) + 0.18 * Math.sin(p * 2.0));
+            case 1:
+                return (float) (0.9 * Math.cos(shift + 0.4) + 0.10 * Math.sin(p));
+            default:
+                return (float) (0.55 * Math.sin(shift + 0.9) + 0.08 * Math.cos(p));
+        }
+    }
+
+    /** 计步器单调值：真实基准 + 由已跑距离派生的步数（兼容层，乐跑主要不读它）。 */
     public static synchronized float counterValue(float real, LocSource state, TrackState.Fix fix) {
         if (state == null || fix == null || !state.isActive()) return real;
         double dist = (state instanceof TrackState) ? ((TrackState) state).progress() : 0.0;
@@ -77,13 +140,12 @@ public final class StepEngine {
         double steps = dist / stride(Math.max(0, fix.speed));
         if (sBaseCounter < 0) sBaseCounter = real;
         double val = sBaseCounter + steps;
-        // 单调不减：真实计步器不会回退，回退值一眼假
         if (sLastReported >= 0 && val < sLastReported) val = sLastReported;
         sLastReported = val;
         return (float) val;
     }
 
-    /** 新一次跑步时由外部调用，重置基准，避免上一次的步数被带进来。 */
+    /** 新一次跑步时重置基准与相位。 */
     public static synchronized void reset() {
         sBaseCounter = -1.0;
         sLastReported = -1.0;
