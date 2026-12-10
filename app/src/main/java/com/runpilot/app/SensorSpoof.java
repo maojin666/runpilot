@@ -39,8 +39,6 @@ public final class SensorSpoof {
     private static final Map<Object, Object> PROXIES =
             java.util.Collections.synchronizedMap(new WeakHashMap<Object, Object>());
 
-    private static final long CHECK_INTERVAL_MS = 400L;
-    private static long lastCheckMs = 0L;
     private static LocSource cachedState = null;
 
     private SensorSpoof() { }
@@ -128,9 +126,6 @@ public final class SensorSpoof {
         if (sensor == null) return;
 
         long now = System.currentTimeMillis();
-        if (now - lastCheckMs > CHECK_INTERVAL_MS) {
-            lastCheckMs = now;
-        }
         LocSource active = state != null ? state : cachedState;
         if (active == null || !active.isActive()) return;
         TrackState.Fix fix = active.current();

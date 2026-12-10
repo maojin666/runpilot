@@ -200,6 +200,46 @@ public final class WechatLocationBridge {
     private void hookTencentGetters(final Class<?> type) {
         hookGetLatLng(type, "getLatitude", true);
         hookGetLatLng(type, "getLongitude", false);
+        // v3.32：补齐其余标量 getter。ModuleEntry.hookTencent 只把这些挂在旧包名
+        // com.tencent.map.geolocation.TencentLocation 上；微信 8.0.72/8.0.79 实际类在
+        // .sapp 子包，旧类挂不上 → 出现「经纬度已到打卡点、速度/精度/海拔/方位/时间
+        // 仍是真实值」的多源矛盾，正是风控爱抓的特征。这里对 .sapp 类一并挂全。
+        hookTencentScalar(type, "getSpeed");
+        hookTencentScalar(type, "getAccuracy");
+        hookTencentScalar(type, "getAltitude");
+        hookTencentScalar(type, "getBearing");
+        hookTencentScalar(type, "getProvider");
+        hookTencentScalar(type, "getTime");
+    }
+
+    /** 速度/精度/海拔/方位/provider/时间等标量 getter：值来自同一份 Fix，保证多源同源。 */
+    private void hookTencentScalar(final Class<?> type, final String method) {
+        final String key = "tencentScalar|" + type.getName() + "|" + method;
+        if (!hooked.add(key)) return;
+        try {
+            XposedHelpers.findAndHookMethod(type, method, new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam p) {
+                    TrackState.Fix f = state.current();
+                    if (f == null) return;
+                    if ("getSpeed".equals(method)) {
+                        p.setResult(Float.valueOf(f.speed));
+                    } else if ("getAccuracy".equals(method)) {
+                        p.setResult(Float.valueOf(f.accuracy));
+                    } else if ("getAltitude".equals(method)) {
+                        p.setResult(Double.valueOf(f.altitude));
+                    } else if ("getBearing".equals(method)) {
+                        p.setResult(Float.valueOf(f.bearing));
+                    } else if ("getProvider".equals(method)) {
+                        p.setResult("gps");
+                    } else if ("getTime".equals(method)) {
+                        p.setResult(Long.valueOf(f.timeMs));
+                    }
+                }
+            });
+            XposedBridge.log(TAG + " tencent scalar hooked: " + type.getName() + "#" + method);
+        } catch (Throwable t) {
+            // 某些版本没有该 getter，属正常；不打断其它 hook
+        }
     }
 
     private void hookGetLatLng(final Class<?> type, final String method, final boolean latitude) {
@@ -236,16 +276,12 @@ public final class WechatLocationBridge {
                         for (int i = 0; i < p.args.length; i++) {
                             Object listener = p.args[i];
                             if (listener == null) continue;
-                            // 优先精确识别 .sapp 的 Listener 接口实现，兜底按方法名匹配
-                            Class<?>[] ifaces = listener.getClass().getInterfaces();
-                            boolean isListener = false;
-                            for (Class<?> iface : ifaces) {
-                                if (TENCENT_LISTENER_CLASS.equals(iface.getName())) {
-                                    isListener = true;
-                                    break;
-                                }
-                            }
-                            if (isListener || listener.getClass().getSuperclass() != null) {
+                            // v3.32：收窄识别条件。旧版 `isListener || getSuperclass()!=null`
+                            // 对几乎所有引用类型恒真（只有 Object/接口/数组的 superclass 为 null），
+                            // 等于把所有参数（Context/String/Bundle…）都当 listener 反射，
+                            // 既浪费又污染去重集合。改为只认「接口命中」或「类名含 Listener」
+                            // 或「自身声明了 onLocationChanged」三种真实 listener 特征。
+                            if (isTencentListenerObject(listener)) {
                                 hookTencentListener(listener);
                             }
                         }
@@ -296,17 +332,29 @@ public final class WechatLocationBridge {
 
             final Class<?> callbackClass = callback.getDeclaringClass();
             final String callbackName = callback.getName();
-            final Class<?> fLocType = locType;
-            XposedHelpers.findAndHookMethod(callbackClass, callbackName,
-                    fLocType, int.class, String.class, new XC_MethodHook() {
-                        @Override protected void afterHookedMethod(MethodHookParam p) {
-                            Object result = null;
-                            if (p.args != null && p.args.length > 0) result = p.args[0];
-                            if (result == null) return;
-                            // 对「真实回调对象的具体类」挂 getter——动态 dex 场景的关键
-                            hookTencentGetters(result.getClass());
-                        }
-                    });
+            // v3.32：用 callback 的「实际参数类型」挂 hook。旧版硬编码
+            // (locType, int, String) 是 8.0.72 的标准签名；兜底遍历分支找到的
+            // onLocationChanged 可能参数签名不同，硬编码会 hook 失败且被 try/catch
+            // 静默吞掉，导致兜底形同虚设。先按标准签名试，失败再按真实签名重试。
+            final Class<?>[] cbParams = callback.getParameterTypes();
+            boolean hookedOk = false;
+            try {
+                XposedHelpers.findAndHookMethod(callbackClass, callbackName,
+                        locType, int.class, String.class, new CallbackHook());
+                hookedOk = true;
+            } catch (Throwable first) {
+                // 签名不同，退回到 callback 的真实参数类型
+                if (cbParams.length > 0) {
+                    Object[] args = new Object[cbParams.length + 1];
+                    System.arraycopy(cbParams, 0, args, 0, cbParams.length);
+                    args[cbParams.length] = new CallbackHook();
+                    try {
+                        XposedHelpers.findAndHookMethod(callbackClass, callbackName, args);
+                        hookedOk = true;
+                    } catch (Throwable ignored) { }
+                }
+            }
+            if (!hookedOk) return;
             XposedBridge.log(TAG + " tencent listener hooked: " + callbackClass.getName() + "#" + callbackName);
         } catch (Throwable t) {
             XposedBridge.log(TAG + " tencent listener skip: " + t.getMessage());
@@ -369,6 +417,38 @@ public final class WechatLocationBridge {
             if (name.startsWith(prefix)) return true;
         }
         return false;
+    }
+
+    /** 真实的腾讯定位 listener 特征：接口命中 / 类名含 Listener / 自身声明 onLocationChanged。 */
+    private static boolean isTencentListenerObject(Object listener) {
+        if (listener == null) return false;
+        Class<?> c = listener.getClass();
+        // 1) 精确接口命中
+        Class<?>[] ifaces = c.getInterfaces();
+        for (Class<?> iface : ifaces) {
+            if (iface != null && TENCENT_LISTENER_CLASS.equals(iface.getName())) return true;
+        }
+        String cname = c.getName();
+        // 2) 类名含 Listener（各版本混淆/命名差异的兜底）
+        if (cname != null && cname.toLowerCase().contains("listener")) return true;
+        // 3) 自身或父类声明了 onLocationChanged（最宽的语义兜底，但不再恒真）
+        try {
+            for (Method m : c.getMethods()) {
+                if ("onLocationChanged".equals(m.getName())) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    /** onLocationChanged 回调：拿到真实结果对象后对其具体类挂经纬度 getter。 */
+    private final class CallbackHook extends XC_MethodHook {
+        @Override protected void afterHookedMethod(MethodHookParam p) {
+            Object result = null;
+            if (p.args != null && p.args.length > 0) result = p.args[0];
+            if (result == null) return;
+            // 对「真实回调对象的具体类」挂 getter——动态 dex 场景的关键
+            hookTencentGetters(result.getClass());
+        }
     }
 
     private static boolean isTencentLocation(String name) {

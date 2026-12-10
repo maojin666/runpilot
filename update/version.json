@@ -1,7 +1,7 @@
 {
-  "versionCode": 50,
-  "versionName": "3.31",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.31.apk",
-  "changelog": "1. 按 GitHub 2026-11 微信 8.0.79 适配经验（Zhambur Bridge 的 fix 提交）补腾讯定位回调层：hook TencentLocationManager 的 requestLocationUpdates/requestSingleFreshLocation\n2. 从 Listener 的 onLocationChanged 回调里拿到真实结果对象，再对它的具体实现类挂经纬度 getter——解决结果对象在动态 dex 里、hook 接口 getter 挂不上的问题\n3. manager 类也纳入 ClassLoader 延迟重试，兼容加固包延迟加载\n4. 权限边界不变：只改回调入参与结果 getter，不碰 system_server / WiFi / 设备身份 / 检测绕过\n5. v3.30 的 onGetLocation 原生回调、.sapp 类名、冷静模式等全部保留",
+  "versionCode": 51,
+  "versionName": "3.32",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.32.apk",
+  "changelog": "1. 总代码检查修复三处实质缺陷：\n2. 微信定位桥接层 listener 识别条件恒真 bug——旧版 isListener || getSuperclass()!=null 对几乎所有类为真，把所有参数都当 listener 反射；改为只认「接口命中/类名含 Listener/声明了 onLocationChanged」三种真实特征\n3. onLocationChanged hook 签名硬编码 (locType,int,String) 导致兜底分支静默失败——改为标准签名优先、失败退回 callback 真实参数类型\n4. 补齐 .sapp 腾讯定位类缺失的 6 个标量 getter（速度/精度/海拔/方位/provider/时间），消除「坐标到打卡点但速度时间还是真实值」的多源矛盾——这些此前只挂在旧包名上，8.0.72/8.0.79 的 .sapp 类挂不上\n5. 清理 SensorSpoof 未使用的 lastCheckMs 死代码\n6. 功能无删减：冷静模式、基站层、激进档回退、步数仿真、全部保留",
   "force": false
 }

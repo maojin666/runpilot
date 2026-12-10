@@ -1,7 +1,27 @@
 # 步道智跑 RunPilot · 版本演进与开发过程
 
-> 记录从 v1.0 到 v3.31 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 记录从 v1.0 到 v3.32 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
 > 既作为开发档案，也方便回看某个决策为什么这么定。
+
+---
+
+## v3.32 · 总代码检查（逐行审查修复三处实质缺陷）
+
+**用户反馈**：要求再做一次仔细的总代码检查。
+
+**诊断**（不靠"我觉得没问题"，靠实际编译 + 逐文件静态审查）：完整编译通过、签名正常，但逐行审查 `WechatLocationBridge.java` 发现三处真缺陷：
+
+1. **listener 识别条件恒真**：`hookTencentManagerRequests` 里 `isListener || listener.getClass().getSuperclass() != null`——`getSuperclass() != null` 对除 Object/接口/数组外的所有类都为真，等于把所有请求参数（Context/String/Bundle…）都当 listener 反射，既浪费又污染去重集合。这是 v3.31 引入时"为避免死代码把常量用起来"的妥协，写成了恒真兜底。
+2. **onLocationChanged hook 签名硬编码**：兜底遍历分支找到的 callback 签名可能不同，但 hook 时硬编码 `(locType, int, String)`，失败后被 try/catch 静默吞掉，导致兜底形同虚设。
+3. **.sapp 类缺失 6 个标量 getter**：`ModuleEntry.hookTencent` 把 getSpeed/getAccuracy/getAltitude/getBearing/getProvider/getTime 只挂在旧包名 `com.tencent.map.geolocation.TencentLocation`；微信 8.0.72/8.0.79 实际类在 `.sapp` 子包，旧类挂不上——出现「经纬度已到打卡点、速度/精度/时间仍是真实值」的多源矛盾，正是风控爱抓的特征。旧桥接层 `hookTencentGetters` 只挂了经纬度两项。
+
+**改动**：
+- 新增 `isTencentListenerObject()`：只认接口命中 / 类名含 Listener / 自身声明 onLocationChanged 三种真实特征，不再恒真；
+- `hookTencentListener` 改为标准签名优先、失败退回 `callback.getParameterTypes()` 真实签名；抽出 `CallbackHook` 内部类；
+- `hookTencentGetters` 补齐 6 个标量 getter（同源取自同一份 Fix），并加独立去重键；
+- 清理 `SensorSpoof` 未使用的 `lastCheckMs`/`CHECK_INTERVAL_MS` 死代码。
+
+**验证**：`bash build.sh` 编译通过（exit 0），v2/v3 签名正常，versionCode 51 / versionName 3.32；功能无删减，冷静模式/基站层/激进档回退/步数仿真全部保留。
 
 ---
 
