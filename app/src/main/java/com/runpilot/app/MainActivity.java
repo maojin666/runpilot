@@ -348,6 +348,12 @@ public class MainActivity extends Activity {
         appendLog(safe
                 ? "⚠ 安全模式：上次异常退出，已暂停自动步骤。可先导出诊断日志，再手动开始。"
                 : "应用已就绪，请先确认已把本应用设为模拟位置应用");
+        // 透明日志：记录本次启动的运行环境，便于用户与开发者对照问题，不含任何个人数据
+        TraceLog.sys(this, "应用启动", String.format(Locale.getDefault(),
+                "Android %s (SDK %d) · %s · %s%s",
+                Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
+                Build.BRAND + " " + Build.MODEL, RomDetect.label(this),
+                safe ? " · 安全模式" : ""));
         if (safe) {
             // 清掉遗留的自动步骤标记，保证这一轮完全手动可控
             prefs.edit().putBoolean("wait_a11y", false).apply();
@@ -469,10 +475,13 @@ public class MainActivity extends Activity {
     private void requestRuntimePermissions() {
         if (Build.VERSION.SDK_INT >= 23) {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                TraceLog.perm(this, "申请精确定位", false, "用于地图定位与起点校准，等待用户确认");
                 requestPermissions(new String[]{
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION
                 }, REQ_PERMISSIONS);
+            } else {
+                TraceLog.perm(this, "精确定位", true, "已授予，用于地图定位与起点校准");
             }
             if (Build.VERSION.SDK_INT >= 33 &&
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -484,6 +493,13 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        // 把用户的选择如实记入透明日志（授权与否都记录，方便用户核对系统「权限使用记录」）
+        try {
+            String name = (permissions != null && permissions.length > 0) ? permissions[0] : "权限";
+            boolean granted = grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            TraceLog.perm(this, "权限结果：" + name, granted, granted ? "用户已允许" : "用户已拒绝（功能可能受限）");
+        } catch (Throwable ignored) { }
         // 授权链发起的权限请求：无论给没给都让状态机重新判一次
         if (requestCode == 0x501 || requestCode == 0x502) {
             advanceSetup();
@@ -1189,6 +1205,15 @@ public class MainActivity extends Activity {
         logText.setTextSize(12);
         logText.setPadding(0, dp(8), 0, 0);
         logCard.addView(logText);
+        // 透明度中心：把权限清单、运行日志、开发声明全部摊开，避免黑箱
+        Button transparencyButton = button("透明度中心（权限清单 + 运行日志）",
+                Color.parseColor("#EFF8F3"), Color.parseColor("#0E9F5E"), R.drawable.ic_shield);
+        transparencyButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, TransparencyActivity.class));
+            }
+        });
+        logCard.addView(transparencyButton);
         // v3.10：把「导出诊断日志」放到首页。K90 闪退时用户不用进引导页也能拿到堆栈。
         Button exportLogButton = button("导出诊断日志（闪退排查）",
                 Color.parseColor("#F2F4F7"), Color.parseColor("#344054"));
@@ -1263,6 +1288,7 @@ public class MainActivity extends Activity {
                 i.setAction(RunService.ACTION_STOP);
                 startService(i);
                 appendLog("已停止，模块配置已置为关闭");
+                TraceLog.run(MainActivity.this, "停止轨迹", "已关闭容器配置并通知 RunService 停止注入");
             }
         });
 
@@ -1669,15 +1695,21 @@ public class MainActivity extends Activity {
                     paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0);
             appendLog(ok ? "已写入容器模块配置（com.lptiyu.tanke）"
                          : "配置写入失败：请检查 Download 目录写权限");
+            TraceLog.run(this, "开始轨迹", String.format(Locale.getDefault(),
+                    "目标 %.2f km · 速度 %.2f m/s · 配置写入%s", km, sp, ok ? "成功" : "失败"));
 
             Intent i = new Intent(MainActivity.this, RunService.class);
             i.setAction(RunService.ACTION_START);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
             appendLog("已发送启动指令");
+            TraceLog.run(this, "拉起前台定位服务", "RunService.ACTION_START");
 
             if (!MockGate.allowed(this)) {
                 appendLog("⚠ 模拟位置未授权：注入会被系统拒绝（点上面的「去授权模拟位置」）");
+                TraceLog.perm(this, "模拟位置", false, "启动时检测：未授权，注入可能被系统拒绝");
                 Toast.makeText(this, "还没授权模拟位置，注入不会生效", Toast.LENGTH_LONG).show();
+            } else {
+                TraceLog.perm(this, "模拟位置", true, "启动时检测：已授权，注入可生效");
             }
 
             // 等 RunService 完成「起点预热」（2.8s，把坐标钉在路线起点）后再拉起乐跑。
@@ -1845,9 +1877,11 @@ public class MainActivity extends Activity {
         try {
             String path = CrashLog.export(this);
             appendLog("诊断日志：" + path);
+            TraceLog.sys(this, "导出诊断日志", path);
             Toast.makeText(this, "诊断日志已保存：" + path + "，可通过项目 Issues 反馈", Toast.LENGTH_LONG).show();
         } catch (Throwable t) {
             appendLog("导出日志失败：" + t.getMessage());
+            TraceLog.sys(this, "导出诊断日志失败", t.getMessage());
             CrashLog.saveCrash(this, t);
         }
     }

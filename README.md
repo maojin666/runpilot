@@ -7,6 +7,38 @@
 
 > 本项目用于 Android 定位机制学习与本地调试。请仅在合法授权、允许测试的环境中使用。
 
+## 透明度（不做黑箱）
+
+本应用内置 **「透明度中心」**（首页一键进入），把「申请了什么权限、用来做什么、当前有没有给、哪些是可选的」逐条摊开，并实时展示权限使用与运行日志。所有日志**只存本地、不上传、不含账号**，可一键导出或清空。
+
+**权限清单（与 `AndroidManifest.xml` 一一对应）：**
+
+| 权限 | 用途 | 是否必需 |
+| --- | --- | --- |
+| 位置（精确/粗略） | 地图定位到所在操场、校准起点 | 必需 |
+| 位置（后台） | 锁屏/切后台仍持续注入 | 可选 |
+| 模拟位置 | 开发者选项里「选择模拟位置信息应用」，注入生效的开关 | 必需 |
+| 前台服务（位置） | 轨迹在前台服务运行，状态栏常驻通知可随时停 | 必需 |
+| 通知 | 显示「正在模拟」常驻通知与状态 | 可选 |
+| 保持唤醒 WAKE_LOCK | 长距离运行防止息屏中断 | 运行时持有 |
+| 忽略电池优化 | 防后台冻结，跳转由你手动确认 | 可选 |
+| 网络 INTERNET | 仅检查版本、拉取公开教程/路线，不传用户数据 | 可选 |
+| 安装未知应用 | 应用内升级时交给系统安装器 | 可选 |
+| 无障碍服务 | 自动点「允许/安装/开始」等按钮，只识别按钮文字 | 可选 |
+
+**明确不做**：不采集通讯录、短信、照片、剪贴板、账号密码；不上传真实位置；无广告 SDK、无第三方统计埋点；不在后台偷偷联网。
+
+## 开发声明与免责（叠甲）
+
+- **开发方式**：本应用的代码、文档与界面在开发过程中**大量使用大语言模型（LLM）辅助生成**，再由开发者逐条审阅、编译、真机调试后发布。它是一次「AI 辅助 + 人工把关」的工程实践，不是商业团队产品，功能与稳定性以作者实测机型为准。
+- **可审计**：源码完全公开在本仓库，任何人都能核对「说明里写的权限用途」与「代码里实际做的事」是否一致——这也是敢把日志摊开的原因。
+- **免责**：
+  1. 仅供 Android 定位机制的学习、研究与本地调试，**不鼓励也不建议**用于违反校规、平台规则或法律的用途；是否使用与后果由使用者自负。
+  2. 作者不对账号异常、数据丢失、设备问题或其它直接/间接损失负责。
+  3. 模拟位置可能被目标应用风控识别，成功率取决于机型、系统版本与目标策略，不作任何保证。
+  4. 请仅在你有权测试的设备与环境中使用；涉及他人设备/账号须先取得明确授权。
+  5. 本项目与步道乐跑、微信及其运营方无任何隶属或合作关系，相关商标归各自所有者。
+
 ## 功能
 
 ### 一、步道乐跑轨迹模拟（主功能，免 root）
@@ -43,9 +75,10 @@ build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.21）
-*.md                                  使用与适配文档
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.23）
 ```
+
+透明度相关源码：`TransparencyActivity.java`（权限清单与日志页）、`TraceLog.java`（本地运行日志）。
 
 ## 在线热更新（v3.21+）
 
@@ -74,12 +107,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.21.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.23.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.21.apk
+adb install -r output/RunPilot-v3.23.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -91,7 +124,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.22 · versionCode 41 · 2026-12-10
+v3.23 · versionCode 42 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」

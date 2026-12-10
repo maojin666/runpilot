@@ -268,6 +268,7 @@ public class RunService extends Service {
         if (ACTION_STOP.equals(action)) {
             clearState();
             stopRun("已手动停止");
+            TraceLog.run(this, "注入服务停止", "收到手动停止指令，已撤下 test provider");
             return START_NOT_STICKY;
         }
         if (running) return START_STICKY;
@@ -317,12 +318,16 @@ public class RunService extends Service {
         if (!MockGate.allowed(this)) {
             mockOk = false;
             broadcast("✗ 还没有「模拟位置」授权：开发者选项 → 选择模拟位置信息应用 → 勾选「步道智跑」。授权后本服务会自动接上", true);
+            TraceLog.perm(this, "模拟位置", false, "注入前检测：未授权，provider 注册被拒");
         } else if (!Injector.prepare(locationManager)) {
             mockOk = false;
             broadcast("✗ provider 注册被拒绝，请重启一次开发者选项后再试", true);
+            TraceLog.inject(this, "注册 test provider", false, "系统拒绝 addTestProvider，建议重启开发者选项");
         } else {
             broadcast(freshStart ? "✓ 前台服务已启动，开始注入轨迹"
                                  : "✓ 前台服务已恢复，正在接回原轨迹", true);
+            TraceLog.perm(this, "模拟位置", true, "注入前检测：已授权");
+            TraceLog.inject(this, "注册 test provider", true, "gps + network 已接管，开始注入轨迹");
         }
         handler.post(tickRunnable);
         return START_STICKY;

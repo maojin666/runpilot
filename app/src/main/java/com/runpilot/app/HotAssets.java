@@ -234,10 +234,13 @@ public final class HotAssets {
                   .append(" 个，失败 ").append(failed).append(" 个\n")
                   .append("源：").append(usedBase);
             Log.i(TAG, report.toString());
+            TraceLog.hot(c, "在线资源同步", "更新 " + updated + " · 未变 " + kept + " · 失败 " + failed
+                    + "（仅拉取公开教程/路线，不含用户数据）");
             return report.toString();
 
         } catch (Throwable e) {
             Log.w(TAG, "refreshNow: " + e);
+            TraceLog.hot(c, "在线资源同步失败", String.valueOf(e.getMessage()));
             return "✗ 同步异常：" + e.getMessage();
         }
     }

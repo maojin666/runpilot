@@ -56,6 +56,7 @@ public final class AppUpdater {
                     if (info == null) return;
                     final int local = localCode(activity);
                     if (info.code <= local) return;
+                    TraceLog.update(activity, "发现新版本", "线上 v" + info.name + "（code " + info.code + "），当前 code " + local);
                     SharedPreferences sp = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                     if (sp.getInt(KEY_SKIP, -1) == info.code) return;
                     new Handler(Looper.getMainLooper()).post(new Runnable() {
@@ -191,8 +192,10 @@ public final class AppUpdater {
 
                 if (!ok) {
                     toast(activity, "下载失败，请检查网络后重试");
+                    TraceLog.update(activity, "下载新版失败", "网络异常，未写入安装包");
                     return;
                 }
+                TraceLog.update(activity, "下载新版完成", "v" + info.name + " 已存至应用私有目录");
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override public void run() {
                         install(activity);
