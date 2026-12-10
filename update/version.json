@@ -1,0 +1,7 @@
+{
+  "versionCode": 41,
+  "versionName": "3.22",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.22.apk",
+  "changelog": "1. 新增应用内一键升级：发现新版弹窗提示，下载后直接安装，不用手动找安装包\n2. 首页新增「检查新版本」按钮，随时可手动检查\n3. vivo Y76s(Android 11) 等旧机型的兼容性预判已内置到自检报告",
+  "force": false
+}

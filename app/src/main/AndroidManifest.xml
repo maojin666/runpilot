@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.runpilot.app"
-    android:versionCode="40"
-    android:versionName="3.21">
+    android:versionCode="41"
+    android:versionName="3.22">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
 
@@ -16,6 +16,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v3.22 应用内升级：允许拉起系统安装界面更新自身（不是内置 APK，不触发报毒特征） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
         Android 11+ 包可见性：不声明这里，targetSdk 30+ 的应用对其它 App 的
@@ -104,5 +106,12 @@
             android:name=".ActivationGuideActivity"
             android:exported="false"
             android:label="微信秒应 · 一键激活" />
+
+        <!-- v3.22 应用内升级：把下载的 APK 以 content:// 交给系统安装器 -->
+        <provider
+            android:name=".UpdateProvider"
+            android:authorities="com.runpilot.app.updateprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

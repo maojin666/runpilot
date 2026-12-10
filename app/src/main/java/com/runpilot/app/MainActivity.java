@@ -441,6 +441,8 @@ public class MainActivity extends Activity {
         super.onStart();
         // v3.21：启动后台静默检查在线资源，命中后下次进页面生效，不阻塞界面。
         HotAssets.refreshAsync(this);
+        // v3.22：像正常软件一样，发现新版本弹窗问「是否更新」（静默，失败不打扰）。
+        AppUpdater.checkAsync(this);
         try {
             IntentFilter filter = new IntentFilter(RunService.ACTION_STATUS);
             if (Build.VERSION.SDK_INT >= 33) {
@@ -828,6 +830,20 @@ public class MainActivity extends Activity {
             }
         });
         checkCard.addView(hotButton);
+
+        // v3.22：应用内升级（像正常软件一样提示新版本 → 下载 → 安装）
+        Button verButton = button("检查新版本（App 升级）",
+                Color.parseColor("#FEF6E7"), Color.parseColor("#B54708"), R.drawable.ic_check);
+        LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        verLp.topMargin = dp(8);
+        verButton.setLayoutParams(verLp);
+        verButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                AppUpdater.checkAsyncManual(MainActivity.this);
+            }
+        });
+        checkCard.addView(verButton);
 
         // 唯一必须手动做的一步：把本应用选成「模拟位置信息应用」。
         // 没有这一步，addTestProvider 一定抛 SecurityException，注入等于没做。
