@@ -39,7 +39,6 @@ public final class SensorSpoof {
     private static final Map<Object, Object> PROXIES =
             java.util.Collections.synchronizedMap(new WeakHashMap<Object, Object>());
 
-    private static final double PI = Math.PI;
     private static final long CHECK_INTERVAL_MS = 400L;
     private static long lastCheckMs = 0L;
     private static LocSource cachedState = null;
@@ -138,15 +137,24 @@ public final class SensorSpoof {
         if (fix == null) return;
 
         double speed = Math.max(0.0, Math.min(fix.speed, 20.0));
-        // 步频：静止 ~0，步行 1.7Hz，慢跑 2.4Hz，快跑 ~3Hz
-        double hz = speed < 0.25 ? 0.0 : (1.55 + speed * 0.30);
-        double phase = (now / 1000.0) * hz * 2.0 * PI + 0.7;
+        // v3.27：相位改由 StepEngine 统一积分——它与步数、加速度共用同一
+        // 步频源，波形频率 == 上报步频，避免「加速度在跑、步数不动」的矛盾。
+        double phase = StepEngine.phase(now, speed) + 0.7;
         // 噪声用确定性正弦叠加，避免 random 产生突刺被统计检测抓到
         double n1 = 0.13 * Math.sin(phase * 3.7 + 1.1) + 0.07 * Math.cos(phase * 6.1);
         double n2 = 0.11 * Math.cos(phase * 4.3 + 0.4) + 0.06 * Math.sin(phase * 5.9);
 
         float[] v = event.values;
         switch (sensor.getType()) {
+            // v3.27：系统计步器。返回「真实基准 + 由已跑距离派生的步数」，
+            // 与 GPS 里程严格自洽，且单调不减。乐跑拿它和里程交叉校验。
+            case Sensor.TYPE_STEP_COUNTER:
+                if (v.length >= 1) v[0] = StepEngine.counterValue(v[0], state, fix);
+                break;
+            // 单次计步事件：happens 频率由系统给，这里只保证幅值合法（1.0）
+            case Sensor.TYPE_STEP_DETECTOR:
+                if (v.length >= 1) v[0] = 1.0f;
+                break;
             case Sensor.TYPE_ACCELEROMETER:
                 if (v.length >= 3) {
                     float amp = (float) (0.18 + speed * 0.16);

@@ -28,9 +28,17 @@ public final class TrackConfig {
     private static final double MAX_SPEED = 5.0;
     private static final double MAX_KM = 21.0;
 
-    /** 写入激活配置；running=true 表示 hook 应接管定位。 */
+    /** 旧签名兼容：步数仿真默认开。 */
     public static boolean write(boolean running, List<GeoPoint> route, float targetKm,
                                 float speed, int paceMode, boolean reverse, double progress) {
+        return write(running, route, targetKm, speed, paceMode, reverse, progress, true);
+    }
+
+    /** 写入激活配置；running=true 表示 hook 应接管定位。
+     *  stepSim v3.27：是否让系统计步器/加速度/陀螺仪随里程同步。 */
+    public static boolean write(boolean running, List<GeoPoint> route, float targetKm,
+                                float speed, int paceMode, boolean reverse, double progress,
+                                boolean stepSim) {
         if (route == null || route.size() < 2) return false;
         try {
             double km = Math.max(1.0, Math.min(MAX_KM, targetKm));
@@ -42,6 +50,7 @@ public final class TrackConfig {
             o.put("paceMode", paceMode);
             o.put("reverse", reverse);
             o.put("progress", progress);
+            o.put("stepSim", stepSim);
             o.put("target", "com.lptiyu.tanke");
 
             JSONArray arr = new JSONArray();

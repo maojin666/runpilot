@@ -65,6 +65,11 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
             // 定位回调末端接管：高德在 native 层解析完坐标后走 listener 回调，
             // hook 掉 listener 比 hook getter 更靠近出口，能盖住「SDK 自己算了个真实坐标」的情况。
             hookLocationListener(state, lp);
+            // v3.27：传感器行为仿真挂进乐跑进程。步数/加速度/陀螺仪由已跑距离
+            // 与配速同源派生，过掉「GPS 在跑但步数/IMU 恒定」的交叉校验。
+            // 此前只在微信进程挂了，乐跑侧完全缺失——这是步数一直不动的根因。
+            // 开关由配置端 stepSim 控制，默认开。
+            if (state.stepSimEnabled()) SensorSpoof.install(state, lp);
             // 高德回调驱动线程先起起来：此刻类可能还没加载（加固包），
             // listener 为空时线程空转，成本近乎为零；等 SDK 挂上后自然接管。
             AMapDriver.start(state);

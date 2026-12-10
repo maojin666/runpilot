@@ -1,9 +1,38 @@
 # 步道智跑 RunPilot · 版本演进与开发过程
 
-> 记录从 v1.0 到 v3.26 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 记录从 v1.0 到 v3.27 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
 > 既作为开发档案，也方便回看某个决策为什么这么定。
 
 ---
+
+## v3.27 · 乐跑步数 + 陀螺仪仿真
+
+### 背景：步数一直是 0
+- 用户反馈：乐跑还校验步数，问能不能把步数和陀螺仪一并处理以降低风险。
+- 诊断：
+  1. `SensorSpoof` 虽然能改加速度计/陀螺仪/旋转矢量，但**只在微信进程安装**（`ModuleEntry` 微信分支），
+     乐跑进程从头到尾没调用过——所以乐跑读到的步数和 IMU 全是真实静止值。
+  2. 没有 `TYPE_STEP_COUNTER`（系统计步器）分支，步数根本没有仿真源。
+  3. 乐跑把「累计步数」与「GPS 里程」交叉校验：只接管 GPS、步数不动（坐着跑完 2km）是最典型的假轨迹特征。
+
+### 改动（功能新增，可回退）
+1. **新增 `StepEngine`**：步数 = 已跑距离 / 步幅（步幅随配速 0.85~1.33m），步频 = 配速 / 步幅；
+   系统计步器上报「真实基准 + 派生步数」并单调不减；加速度/陀螺仪相位由步频对墙钟积分 + 低通得到。
+2. **`SensorSpoof` 扩展**：新增 `TYPE_STEP_COUNTER` / `TYPE_STEP_DETECTOR` 分支；加速度/陀螺仪相位改由
+   `StepEngine.phase()` 统一驱动，三者同源，杜绝「加速度在跑、步数不动」。
+3. **挂载乐跑进程**：`ModuleEntry` 乐跑分支在 `hookLocationListener` 后安装 `SensorSpoof`（受 `stepSim` 开关控制）。
+4. **新跑步重置**：`TrackState.reloadIfChanged` 检测到新配置时 `StepEngine.reset()`，重取计步器基准、派生步数归零。
+   `StepEngine.counterValue` 保证 `isActive()` 触发的 reload 不会与重置递归。
+5. **UI 开关**：跑步配置卡片新增「步数+陀螺仪仿真」勾选（默认开，存 `prefs.stepSim`），随 `TrackConfig.write` 写入 `stepSim` 字段；hook 端读该字段控制是否安装。旧签名保留重载兼容。
+6. **版本**：`versionCode 46 / 3.27`。
+
+### 验证
+- `bash build.sh` 通过，签名 v2/v3 正常，`versionCode='46' versionName='3.27'`。
+- 步数/相位/开关/重置四处改动均编译覆盖；`TrackConfig.write` 旧调用点经重载保持兼容。
+
+### 边界（如实说明）
+- 只覆盖走 Java `SensorEventListener` 回调的 App；native 层直接读 `/dev/sensor` 的 so 覆盖不到，需定制框架。
+- 服务端若用自有步态画像（配速-步频-心率一致性）二次核验，客户端 hook 无法覆盖。
 
 ## v3.26 · 微信风控收敛（被判外挂后的正向修复）
 

@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private Spinner modeSpinner;
     private Spinner paceSpinner;
     private CheckBox reverseCheck;
+    private CheckBox stepSimCheck;
     private TextView statusText;
     private TextView speedText;
     private TextView logText;
@@ -1158,6 +1159,15 @@ public class MainActivity extends Activity {
         reverseCheck.setChecked(true);
         configCard.addView(reverseCheck);
 
+        // v3.27：步数/传感器仿真开关（默认开）。让系统计步器与已跑里程同步，
+        // 加速度/陀螺仪与步频同源，过掉乐跑「GPS 在跑但步数/IMU 恒定」校验。
+        stepSimCheck = new CheckBox(this);
+        stepSimCheck.setText("步数+陀螺仪仿真（推荐开·与里程同步）");
+        stepSimCheck.setTextColor(Color.parseColor("#344054"));
+        stepSimCheck.setTextSize(13);
+        stepSimCheck.setChecked(prefs.getBoolean("stepSim", true));
+        configCard.addView(stepSimCheck);
+
         Button drawButton = button("在地图上画路线（推荐）", Color.parseColor("#12B76A"), Color.WHITE, R.drawable.ic_map);
         LinearLayout.LayoutParams drawLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1776,8 +1786,10 @@ public class MainActivity extends Activity {
         try {
             float km = Float.parseFloat(targetEdit.getText().toString().trim());
             float sp = Float.parseFloat(speedEdit.getText().toString().trim());
+            boolean stepSim = stepSimCheck != null && stepSimCheck.isChecked();
+            prefs.edit().putBoolean("stepSim", stepSim).apply();
             boolean ok = TrackConfig.write(true, currentRoute, km, sp,
-                    paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0);
+                    paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0, stepSim);
             appendLog(ok ? "已写入容器模块配置（com.lptiyu.tanke）"
                          : "配置写入失败：请检查 Download 目录写权限");
             TraceLog.run(this, "开始轨迹", String.format(Locale.getDefault(),

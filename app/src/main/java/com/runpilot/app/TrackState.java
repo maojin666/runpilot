@@ -66,6 +66,7 @@ public final class TrackState implements LocSource {
     private int paceMode = PaceModel.MODE_REAL;
     private boolean reverse = false;
     private double routeJitterM = 1.8;   // 路线抖动幅度（米），0 关闭
+    private boolean stepSim = true;      // v3.27：步数/传感器仿真开关
     private boolean running = false;
     private long startMs = 0L;
 
@@ -102,6 +103,9 @@ public final class TrackState implements LocSource {
         long mt = found.lastModified();
         if (mt == configMtime) return;
         configMtime = mt;
+        // v3.27：新配置落下=新一次跑步，重置步数引擎基准（真实计步器锚点
+        // 与派生步数都从零重取），避免上一次的步数被累计进这一次的里程。
+        StepEngine.reset();
 
         String text = readFile(found);
         if (text == null || text.length() == 0) {
@@ -124,6 +128,7 @@ public final class TrackState implements LocSource {
             reverse = o.optBoolean("reverse", false);
             routeJitterM = o.optDouble("routeJitter", 1.8);
             if (routeJitterM < 0 || routeJitterM > 5) routeJitterM = 1.8;
+            stepSim = o.optBoolean("stepSim", true);
 
             List<GeoPoint> pts = new ArrayList<GeoPoint>();
             JSONArray arr = o.optJSONArray("route");
@@ -210,4 +215,10 @@ public final class TrackState implements LocSource {
 
     /** 供 hook 在停止时落盘当前进度（可选）。 */
     public synchronized double progress() { return traveled; }
+
+    /** v3.27：步数/传感器仿真是否开启（默认开，由配置端控制）。 */
+    public synchronized boolean stepSimEnabled() {
+        reloadIfChanged();
+        return stepSim;
+    }
 }
