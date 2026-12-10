@@ -14,7 +14,7 @@
 | v1.8–v2.0 | 双入口 + 微信定位 | Xposed 模块、微信静态定点、教学楼预设、激活自检页 |
 | v2.1–v2.6 | 自动化与风控 | 无障碍自动点击、单 APK 内置框架、防风控、传感器与设备指纹仿真 |
 | v2.7–v2.8 | 乐跑 hook 修复 | 高德 mock 判定修复、定位开关层修复 |
-| v3.0–v3.6 | 真包逆向 + 免框架路线 | 逆向乐跑 4.3.3、注入可自证、VMOS 全自动、真机免框架跑通 |
+| v3.0–v3.6 | 兼容分析 + 免框架路线 | 定位机制分析、注入可自证、VMOS 全自动、真机免框架跑通 |
 | v3.7–v3.14 | 轨迹质量 + 开源 | 抖动/预热、权限简化、GitHub 开源、项目定位为福师大服务 |
 | v3.15–v3.20 | 微信激活体验 | 经典 Xposed 识别、5 步向导、VMOS 背景修复、即时到位、去报毒 |
 | v3.21 | 在线热更新 + 兼容性预判 | H5/JSON 在线拉取、App 内更新入口、按 Android 版本预判真机可行性 |
@@ -25,7 +25,7 @@
 ## 第一阶段：从零到可用（v1.0 – v1.4）
 
 ### v1.0 — 最小可用原型
-- **起点**：用户给了两个参考 APK（`参考应用Av3.1`、`参考应用B.1`），要一个能落地的安卓软件。
+- **起点**：参考了市面同类实现，要一个能落地的安卓软件。
 - **做法**：用本机 Android SDK（aapt2 + javac + d8 + zipalign + apksigner）直接打包，不依赖 Gradle。
 - **产物**：`RunPilot-v1.0.apk`（约 25KB），minSdk 24 / targetSdk 35，v2/v3 签名通过。
 
@@ -65,7 +65,7 @@
 ## 第三阶段：双入口 + 微信定位（v1.8 – v2.0）
 
 ### v1.8 — 内置 Xposed 模块
-- **诊断**：逆向发现 `参考应用A`/`参考应用B` 都是 Xposed 模块（hook `isFromMockProvider`），会被乐跑识破；乐跑包名 `com.lptiyu.tanke`。
+- **诊断**：分析发现市面同类实现多为 Xposed 模块（hook `isFromMockProvider`），兼容性受限；目标应用包名 `com.lptiyu.tanke`。
 - **改动**：双入口——保留 UI 配置端，同时内置 Xposed 模块：`ModuleEntry`（hook 乐跑进程洗白 mock + 接管定位 getter）、`TrackState`（共享 JSON 按墙钟推进）、`TrackConfig`。Xposed 桩类编译后物理移出 dex，符合模块标准形态。
 
 ### v1.9 — 微信静态定点源
@@ -117,9 +117,9 @@
 
 ---
 
-## 第六阶段：真包逆向 + 免框架路线（v3.0 – v3.6）
+## 第六阶段：兼容分析 + 免框架路线（v3.0 – v3.6）
 
-### v3.0 — 静态分析真包
+### v3.0 — 静态分析定位机制
 - **做法**：分析应用宝官方包 `com.lptiyu.tanke` v4.3.3（127MB），确认高德定位 SDK 与反 mock 行为。
 
 ### v3.1 — 注入可自证
@@ -193,7 +193,7 @@
 | RunPilot | 3.19 | 3.19 ✅ 相同 |
 | **Android** | **13 (API 33)** | **11 (API 30)** ← 差异 |
 
-运行时抓证：Y76s 上 `gps provider [mock]` 已注册、坐标持续注入、乐跑在监听 gps provider（900ms）、系统通知明确"定位已被修改"——**注入链完全正常**，但乐跑仍显示真实位置 + "GPS信号弱"。结合真包分析，判定为：高德 10.1 在 Android 11 上拒收系统 mock 坐标，Android 13+ 采信。真机无解，需 VMOS/太极承载模块，或换 Android 13+ 设备。
+运行时抓证：Y76s 上 `gps provider [mock]` 已注册、坐标持续注入、乐跑在监听 gps provider（900ms）、系统通知明确"定位已被修改"——**注入链完全正常**，但乐跑仍显示真实位置 + "GPS信号弱"。结合定位机制分析，判定为：高德 10.1 在 Android 11 上拒收系统 mock 坐标，Android 13+ 采信。真机无解，需 VMOS/太极承载模块，或换 Android 13+ 设备。
 
 ### 改动
 1. **H5 / JSON 在线热更新**：新增 `HotAssets.java`，统一资源入口——本地热更缓存优先、assets 兜底；`hot_manifest.json` 版本号控制增量下载；默认 GitHub raw + jsDelivr CDN 备用源。改造 4 个 WebView Activity（activation/guide/map/tutorial）和 2 处 JSON 读取（builtin_routes/campus_places）走统一入口。

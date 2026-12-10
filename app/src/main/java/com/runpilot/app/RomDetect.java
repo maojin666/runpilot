@@ -211,7 +211,7 @@ public final class RomDetect {
         }
 
         String crash = "权限给完仍闪退：先别急着重装。打开本页底部「导出诊断日志」，"
-                + "把生成的 txt 发我 QQ ***REDACTED***，里面写清机型、Android 版本、崩溃堆栈和当时权限状态。";
+                + "把生成的 txt 通过项目 Issues 反馈，里面写清机型、Android 版本、崩溃堆栈和当时权限状态。";
         String vm = "环境说明：真机已实测可跑通步道乐跑；VMOS / 云手机 / 虚拟机未实测，"
                 + "不保证可用。优先用真机。";
 

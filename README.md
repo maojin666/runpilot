@@ -88,11 +88,11 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATION
 ```
 
-完整步骤见 `真机成功教程_不用Shizuku.md` 与 `全品牌系统适配与无障碍设置手册.md`。
+完整图文步骤见 App 内置「完整教程」页，覆盖各品牌无障碍、模拟位置、电池白名单入口。
 
 ## 版本
 
-v3.18 · versionCode 37 · 2026-12-09
+v3.22 · versionCode 41 · 2026-12-10
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
@@ -111,5 +111,5 @@ v3.18 · versionCode 37 · 2026-12-09
 
 ## 反馈
 
-闪退或功能异常时，在首页点「导出诊断日志」，把 `runpilot_diag.txt` 发到 **QQ ***REDACTED*****。
+闪退或功能异常时，在首页点「导出诊断日志」，把 `runpilot_diag.txt` 通过项目 Issues 附带反馈。
 

@@ -316,7 +316,7 @@ public class MainActivity extends Activity {
                         } catch (Throwable t) {
                             CrashLog.saveCrash(MainActivity.this, t);
                             Toast.makeText(MainActivity.this,
-                                    "定位写入出错，已记录日志（QQ ***REDACTED***）", Toast.LENGTH_LONG).show();
+                                    "定位写入出错，已记录日志，可通过项目 Issues 反馈", Toast.LENGTH_LONG).show();
                         }
                     }
                 })
@@ -1845,7 +1845,7 @@ public class MainActivity extends Activity {
         try {
             String path = CrashLog.export(this);
             appendLog("诊断日志：" + path);
-            Toast.makeText(this, "诊断日志已保存：" + path + "，请发我 QQ ***REDACTED***", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "诊断日志已保存：" + path + "，可通过项目 Issues 反馈", Toast.LENGTH_LONG).show();
         } catch (Throwable t) {
             appendLog("导出日志失败：" + t.getMessage());
             CrashLog.saveCrash(this, t);

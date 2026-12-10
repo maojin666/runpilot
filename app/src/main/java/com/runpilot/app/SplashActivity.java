@@ -186,7 +186,7 @@ public class SplashActivity extends Activity {
                 finish();
             } catch (Throwable ignored) {
                 android.widget.Toast.makeText(this,
-                        "启动失败，请导出诊断日志后发我 QQ ***REDACTED***",
+                        "启动失败，请导出诊断日志后通过项目 Issues 反馈",
                         android.widget.Toast.LENGTH_LONG).show();
             }
         }

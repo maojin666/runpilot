@@ -122,7 +122,7 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
         }
     }
 
-    /** 聚合 hook 乐跑的两套定位 SDK；返回是否至少找到并 hook 了一套。 */
+    /** 聚合 hook 目标应用的两套定位 SDK；返回是否至少找到并 hook 了一套。 */
     private boolean hookSdks(final TrackState state, ClassLoader cl,
                              XC_LoadPackage.LoadPackageParam lp) {
         return hookSdks(state, cl, lp, true);

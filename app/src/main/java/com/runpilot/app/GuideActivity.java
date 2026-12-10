@@ -321,7 +321,7 @@ public class GuideActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     android.widget.Toast.makeText(GuideActivity.this,
-                            "诊断日志已保存：" + path + "，请发我 QQ ***REDACTED***", android.widget.Toast.LENGTH_LONG).show();
+                            "诊断日志已保存：" + path + "，可通过项目 Issues 反馈", android.widget.Toast.LENGTH_LONG).show();
                 }
             });
         }
