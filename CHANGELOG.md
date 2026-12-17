@@ -1,11 +1,38 @@
 # 步道智跑 RunPilot · 版本演进与开发过程
 
-> 记录从 v1.0 到 v3.32 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
+> 记录从 v1.0 到 v3.33 的完整迭代。每个版本写清「用户反馈 → 诊断 → 改动 → 验证」，
 > 既作为开发档案，也方便回看某个决策为什么这么定。
 
 ---
 
+## v3.33 · 步数根因修复（hook 没挂上，非波形问题）
+
+**用户反馈**：步数还是问题，要求仔细查清乐跑机制再解决。
+
+**诊断（这次拿到硬证据）**：从上游步道乐跑自动化项目 `wmuj/budao-lepao` 的逆向注释拿到乐跑确切计步机制：
+- `z9.a.onSensorChanged` 监听 `TYPE_ACCELEROMETER`，取三轴合成矢量 `sqrt(x²+y²+z²)`（SVM）；
+- `z9.a.b(幅值)`：相邻采样「先升后降」且（连续下降≥2 或 峰值≥18）视为一个峰，再要求距上一步≥250ms 且（峰-谷）≥动态阈值(1.3~4.3)才记 1 步；
+- `RunHelper.f43775o1`：180 个幅值样本的平均绝对偏差 MAD，>5 跑步 / (2,5] 走路 / <1.5 静止 / [1.5,2] 异常；
+- `cheatMonitoringPlan1` 状态均值异常累计；`cheatMonitoringPlan4/5/6` 新增步数≤step_num 累计作弊。
+
+**关键转折——波形本身没错**：用 Python 精确复现 `z9.a.b` 判据 + MAD，对当前 `StepEngine.accelAxis` 波形仿真：20/50/100Hz 采样下检出步数/真实步数 = 0.99~1.00，SVM 峰谷 16.5~58.9（峰值远超阈值 18），MAD=14.4（判「跑步」）。v3.27~v3.29 反复调波形方向全错——波形一直是对的。
+
+**真正根因：hook 没挂上**。两个结构性缺陷：
+1. `SensorSpoof.install` 只 hook 了 `registerListener` 的 3 个重载，**漏掉所有带 `Handler` / `List<Sensor>` 的重载**；Android 有 6+ 个重载，乐跑/高德常走带 Handler 的版本 → hook 静默不生效。
+2. 用 `Proxy.newProxyInstance` 动态代理替换 listener 对象；乐跑经 KwProtectSDK 加固，对 listener 做身份校验时会拒绝代理对象。
+
+**改动**：
+1. 改用 `XposedBridge.hookAllMethods(SensorManager.class, "registerListener", ...)` 一次覆盖全部重载，并在失败时兜底逐个 hook 6 个重载（含 Handler 版）。
+2. 新增「直接 hook listener 运行时类的 onSensorChanged」路径：沿继承链找声明该方法的类直接 hook 方法，不改 listener 对象身份，加固 App 更稳；保留动态代理作备用。
+4. 增加 hook 生效日志，logcat 过滤 `[RunPilot]` 可直接看到 `registerListener all-overloads hooked` / `listener onSensorChanged hooked`，用户可自查 hook 是否挂上。
+5. 功能无删减：冷静模式、基站层、激进档回退、微信定位桥接层全部保留。
+
+**验证**：build.sh 编译通过（346 class files），v2/v3 签名正常。`bash build.sh` exit 0。
+
+---
+
 ## v3.32 · 总代码检查（逐行审查修复三处实质缺陷）
+
 
 **用户反馈**：要求再做一次仔细的总代码检查。
 

@@ -40,23 +40,54 @@ public final class SensorSpoof {
             java.util.Collections.synchronizedMap(new WeakHashMap<Object, Object>());
 
     private static LocSource cachedState = null;
+    /** 已直接 hook 过 onSensorChanged 的 listener 类，避免重复 hook。 */
+    private static final java.util.Set<String> HOOKED_LISTENER_CLASSES =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
     private SensorSpoof() { }
 
     public static void install(final LocSource state, XC_LoadPackage.LoadPackageParam lp) {
         cachedState = state;
-        // registerListener(listener, sensor, rate)
-        hookRegister(state, SensorEventListener.class, Sensor.class, int.class);
-        // registerListener(listener, sensor, rate, latency)
-        hookRegister(state, SensorEventListener.class, Sensor.class, int.class, int.class);
-        // registerListener(listener, List<Sensor>, rate, latency)
-        hookRegister(state, SensorEventListener.class, List.class, int.class, int.class);
+        // v3.33 关键修复：SensorManager.registerListener 在 Android 有 6+ 个重载
+        // （含 Handler / maxReportLatency / List<Sensor>）。此前只 hook 3 个，
+        // 乐跑/高德常走带 Handler 的重载 —— hook 没挂上，波形再对也没用。
+        // 用 hookAllMethods 一次覆盖所有同名重载，并在这里同时做两件事：
+        //   1) 对普通 listener：动态代理包一层（保留老路径）
+        //   2) 对任意 listener：直接 hook 它的运行时类 onSensorChanged（加固 App 更稳）
+        try {
+            java.util.Set<?> hooked = XposedBridge.hookAllMethods(
+                    SensorManager.class, "registerListener", new XC_MethodHook() {
+                        @Override protected void beforeHookedMethod(MethodHookParam p) {
+                            if (p.args == null || p.args.length == 0) return;
+                            Object real = p.args[0];
+                            if (!(real instanceof SensorEventListener)) return;
+                            if (Proxy.isProxyClass(real.getClass())) return; // 已包过
+                            // 路径2（主）：直接 hook listener 具体类的 onSensorChanged，不替换对象。
+                            hookListenerClass(real.getClass());
+                            // 路径1（备）：动态代理替换，覆盖「回调方法在父类/接口默认实现」的情况。
+                            Object proxy = wrap((SensorEventListener) real, state);
+                            PROXIES.put(real, proxy);
+                            p.args[0] = proxy;
+                        }
+                    });
+            XposedBridge.log("[RunPilot] registerListener all-overloads hooked: "
+                    + (hooked == null ? 0 : hooked.size()));
+        } catch (Throwable t) {
+            XposedBridge.log("[RunPilot] registerListener hookAllMethods failed: " + t.getMessage());
+            // 兜底回退到逐个签名 hook
+            hookRegister(state, SensorEventListener.class, Sensor.class, int.class);
+            hookRegister(state, SensorEventListener.class, Sensor.class, int.class, int.class);
+            hookRegister(state, SensorEventListener.class, List.class, int.class, int.class);
+            hookRegister(state, SensorEventListener.class, Sensor.class, int.class, android.os.Handler.class);
+            hookRegister(state, SensorEventListener.class, List.class, int.class, android.os.Handler.class);
+            hookRegister(state, SensorEventListener.class, Sensor.class, int.class, int.class, android.os.Handler.class);
+        }
 
         // unregisterListener 还原代理，避免微信取消监听失败
         hookUnregister(SensorEventListener.class);
         hookUnregister(SensorEventListener.class, Sensor.class);
 
-        XposedBridge.log("[RunPilot] sensor spoof installed");
+        XposedBridge.log("[RunPilot] sensor spoof installed (all registerListener overloads)");
     }
 
     private static void hookRegister(final LocSource state, Object... sig) {
@@ -94,6 +125,44 @@ public final class SensorSpoof {
             XposedHelpers.findAndHookMethod(SensorManager.class, "unregisterListener", params);
         } catch (Throwable t) {
             XposedBridge.log("[RunPilot] unregisterListener hook skipped: " + t.getMessage());
+        }
+    }
+
+    /**
+     * v3.33 新增：直接 hook listener 具体类的 onSensorChanged(SensorEvent)。
+     * 与「动态代理替换对象」互补——加固 App 常对 listener 对象做身份校验，
+     * 代理对象会被拒；直接 hook 方法不改对象身份，更稳。
+     * 沿继承链找声明该方法的类（onSensorChanged 可能实现在父类）。
+     */
+    private static void hookListenerClass(Class<?> listenerClass) {
+        if (listenerClass == null) return;
+        Class<?> target = listenerClass;
+        while (target != null && target != Object.class) {
+            final String key = target.getName();
+            if (!HOOKED_LISTENER_CLASSES.add(key)) return; // 已 hook（含父类路径）
+            boolean declares = false;
+            try {
+                target.getDeclaredMethod("onSensorChanged", SensorEvent.class);
+                declares = true;
+            } catch (Throwable ignored) { }
+            if (declares) {
+                try {
+                    XposedHelpers.findAndHookMethod(target, "onSensorChanged",
+                            SensorEvent.class, new XC_MethodHook() {
+                                @Override protected void beforeHookedMethod(MethodHookParam p) {
+                                    if (p.args == null || p.args.length == 0) return;
+                                    if (!(p.args[0] instanceof SensorEvent)) return;
+                                    spoof((SensorEvent) p.args[0],
+                                            cachedState != null ? cachedState : null);
+                                }
+                            });
+                    XposedBridge.log("[RunPilot] listener onSensorChanged hooked: " + key);
+                    return;
+                } catch (Throwable t) {
+                    XposedBridge.log("[RunPilot] hook listener " + key + " failed: " + t.getMessage());
+                }
+            }
+            target = target.getSuperclass();
         }
     }
 

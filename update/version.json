@@ -1,7 +1,7 @@
 {
-  "versionCode": 51,
-  "versionName": "3.32",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.32.apk",
-  "changelog": "1. 总代码检查修复三处实质缺陷：\n2. 微信定位桥接层 listener 识别条件恒真 bug——旧版 isListener || getSuperclass()!=null 对几乎所有类为真，把所有参数都当 listener 反射；改为只认「接口命中/类名含 Listener/声明了 onLocationChanged」三种真实特征\n3. onLocationChanged hook 签名硬编码 (locType,int,String) 导致兜底分支静默失败——改为标准签名优先、失败退回 callback 真实参数类型\n4. 补齐 .sapp 腾讯定位类缺失的 6 个标量 getter（速度/精度/海拔/方位/provider/时间），消除「坐标到打卡点但速度时间还是真实值」的多源矛盾——这些此前只挂在旧包名上，8.0.72/8.0.79 的 .sapp 类挂不上\n5. 清理 SensorSpoof 未使用的 lastCheckMs 死代码\n6. 功能无删减：冷静模式、基站层、激进档回退、步数仿真、全部保留",
+  "versionCode": 52,
+  "versionName": "3.33",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.33.apk",
+  "changelog": "1. 【步数根因修复】此前波形算法本身正确（仿真验证 20/50/100Hz 检出率 100%、MAD 14.4 判跑步），问题在 hook 没挂上：registerListener 只 hook 了 3 个重载，漏掉所有带 Handler/List 的重载，乐跑/高德常走这些重载\n2. 改用 hookAllMethods 一次覆盖 registerListener 全部重载，彻底解决重载遗漏\n3. 新增「直接 hook listener 具体类 onSensorChanged」路径，不替换 listener 对象——加固乐跑(KwProtectSDK)对代理对象做身份校验时会拒绝动态代理，新路径改方法不改对象更稳；保留动态代理作备用\n4. 依据上游逆向确认乐跑真实机制：z9.a.onSensorChanged 取三轴合成矢量 SVM，z9.a.b 用「先升后降+峰值≥18+间隔≥250ms+峰谷差≥阈值」计步，MAD>5 判跑步——当前波形全部满足\n5. 增加 hook 生效日志：logcat 过滤 [RunPilot] 可见 registerListener all-overloads hooked / listener onSensorChanged hooked，可直接确认 hook 是否挂上\n6. 功能无删减：冷静模式、基站层、激进档回退、微信定位桥接层、步数仿真全部保留",
   "force": false
 }

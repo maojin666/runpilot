@@ -67,10 +67,12 @@
 - **依赖**：必须借助 Xposed 框架（LSPosed / 太极）把本模块挂进微信进程。Shizuku 只是授权工具，不能 hook 微信；免 root 环境可用 VMOS 自带的 Xposed
 - **风险须知**：模拟定位可能被目标应用的服务端风控识别，存在账号被限制的可能；效果因机型/系统/版本而异，不作保证
 
-### 三、乐跑步数 + 传感器仿真（v3.29，按乐跑真实原理重写）
+### 三、乐跑步数 + 传感器仿真（v3.33，按逆向类名重写 hook）
 
-- **核心原理**：步道乐跑监听加速度计（TYPE_ACCELEROMETER）自己用峰谷数步，并用运动状态（MAD/方差）判「是否真的在动」，不读系统计步器。v3.27 只改 STEP_COUNTER 是无效方向
-- **生理级峰谷**：加速度计生成 9.8→38→26→9.8 m/s² 的真实跑步脉冲（模拟器社区实测乐跑有效区间 9.8→40→30→9.8），步频锁 175~185 spm，过计步峰值检测 + 0.2~2.0s 时间窗约束；三轴同相注入，取 SVM 或最活跃轴都能检测到
+- **乐跑真实机制（逆向确认）**：`z9.a.onSensorChanged` 监听加速度计取三轴合成矢量 SVM=`sqrt(x²+y²+z²)`；`z9.a.b` 判定「先升后降 且 (连续下降≥2 或 峰值≥18)」为峰，再要求「距上一步≥250ms 且 峰谷差≥动态阈值(1.3~4.3)」记 1 步；`RunHelper.f43775o1` 用 180 样本 MAD 判运动状态（>5 跑步 / (2,5] 走 / <1.5 静止）；`cheatMonitoringPlan4/5/6` 校验「新增步数 ≤ step_num」累计作弊
+- **波形已仿真验证**：当前 9.8→38→26→9.8 梯形脉冲 + 三轴同相，在 20/50/100Hz 采样下检出步数都是真实步数的 100%，SVM 峰谷 16.5~58.9（峰值远超 18），MAD 14.4（判「跑步」）。波形本身正确
+- **v3.33 真正的根因修复**：此前反复调波形没用，是 hook 没挂上——`registerListener` 只 hook 了 3 个重载、漏掉所有带 Handler/List 的重载（乐跑/高德常走这些）；改用 `hookAllMethods` 覆盖全部重载，并新增「直接 hook listener 具体类 onSensorChanged」路径（不替换对象，规避加固 App 对动态代理对象的身份校验）
+- **生效自检**：logcat 过滤 `[RunPilot]`，应出现 `registerListener all-overloads hooked: N` 和 `listener onSensorChanged hooked: ...`；没有则说明 hook 未挂，需按实际类名调整
 - **陀螺仪跨轴校验**：与加速度同频同相位，摆臂幅度 ~2 rad/s，过「峰值前后 200ms 内角速度 ≥15°/s、相位差 <±80ms、相关 >0.7」的校验
 - **静止保护**：起跑前/暂停时恢复真实传感器值，让 MAD 正确判静止，避免锁定在峰值制造新假象
 - 跑步配置卡片有「步数+陀螺仪仿真」开关，默认开、可关闭回退；STEP_COUNTER 保留为微信兼容层
@@ -92,7 +94,7 @@ build.sh                              不依赖 Gradle 的打包脚本
 signing/                              本地签名材料（不入库）
 output/                               构建产物（不入库）
 tools/upload_to_github.py              可选：通过 GitHub REST API 上传仓库
-CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.28）
+CHANGELOG.md                          完整版本演进与开发过程（v1.0 → v3.33）
 ```
 
 透明度相关源码：`TransparencyActivity.java`（权限清单与日志页）、`TraceLog.java`（本地运行日志）。
@@ -124,12 +126,12 @@ printf 'RUNPILOT_KEY_PASS=你的口令\n' > signing/local.env
 bash build.sh
 ```
 
-产物：`output/RunPilot-v3.32.apk`。详见 `signing/README.md`。
+产物：`output/RunPilot-v3.33.apk`。详见 `signing/README.md`。
 
 ## 首次配置要点
 
 ```bash
-adb install -r output/RunPilot-v3.32.apk
+adb install -r output/RunPilot-v3.33.apk
 adb shell settings put secure mock_location_app com.runpilot.app
 adb shell settings put secure mock_location_app_pkg com.runpilot.app
 adb shell appops set com.runpilot.app android:mock_location allow
@@ -141,7 +143,7 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 ## 版本
 
-v3.32 · versionCode 51 · 2026-12-10
+v3.33 · versionCode 52 · 2026-12-17
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
