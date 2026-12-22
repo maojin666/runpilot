@@ -1,7 +1,7 @@
 {
-  "versionCode": 52,
-  "versionName": "3.33",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.33.apk",
-  "changelog": "1. 【步数根因修复】此前波形算法本身正确（仿真验证 20/50/100Hz 检出率 100%、MAD 14.4 判跑步），问题在 hook 没挂上：registerListener 只 hook 了 3 个重载，漏掉所有带 Handler/List 的重载，乐跑/高德常走这些重载\n2. 改用 hookAllMethods 一次覆盖 registerListener 全部重载，彻底解决重载遗漏\n3. 新增「直接 hook listener 具体类 onSensorChanged」路径，不替换 listener 对象——加固乐跑(KwProtectSDK)对代理对象做身份校验时会拒绝动态代理，新路径改方法不改对象更稳；保留动态代理作备用\n4. 依据上游逆向确认乐跑真实机制：z9.a.onSensorChanged 取三轴合成矢量 SVM，z9.a.b 用「先升后降+峰值≥18+间隔≥250ms+峰谷差≥阈值」计步，MAD>5 判跑步——当前波形全部满足\n5. 增加 hook 生效日志：logcat 过滤 [RunPilot] 可见 registerListener all-overloads hooked / listener onSensorChanged hooked，可直接确认 hook 是否挂上\n6. 功能无删减：冷静模式、基站层、激进档回退、微信定位桥接层、步数仿真全部保留",
+  "versionCode": 55,
+  "versionName": "3.36",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.36.apk",
+  "changelog": "1. 【步数参数热更新】新增 step_profile.json，峰谷幅值/震动占空比/步频倍率/最小步距全部在线可调，App 点『检查在线更新』即生效，不需要重装 APK 调参\n2. 【震动物理通道自适应闭环】新增陀螺仪探针，诊断行增加 gyroMax(deg/s)、duty、interval、verdict；自检 WEAK 时自动加大占空比重放，步频偏低时自动缩短间隔\n3. 诊断文件 /sdcard/Download/runpilot_vibe_diag.txt 保留最近 8 行，可直接看自动调优轨迹\n4. 保留 v3.34 传感器事件总闸 hook（dispatchSensorEvent + 陀螺仪/姿态通道）与 v3.35 物理震动脉冲\n5. 签名指纹不变，可直接覆盖安装",
   "force": false
 }

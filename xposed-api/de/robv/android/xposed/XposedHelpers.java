@@ -23,6 +23,8 @@ public final class XposedHelpers {
 
     public static Object getObjectField(Object obj, String fieldName) { return null; }
 
+    public static int getIntField(Object obj, String fieldName) { return 0; }
+
     public static void setObjectField(Object obj, String fieldName, Object value) { }
 
     public static Object getStaticField(Class<?> clazz, String fieldName) { return null; }

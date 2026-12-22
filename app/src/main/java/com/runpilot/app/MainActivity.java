@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private Spinner paceSpinner;
     private CheckBox reverseCheck;
     private CheckBox stepSimCheck;
+    private CheckBox stepVibrateCheck;
     private TextView statusText;
     private TextView speedText;
     private TextView logText;
@@ -495,6 +496,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         // v3.21：启动后台静默检查在线资源，命中后下次进页面生效，不阻塞界面。
+        StepProfile.init(this);
         HotAssets.refreshAsync(this);
         // v3.22：像正常软件一样，发现新版本弹窗问「是否更新」（静默，失败不打扰）。
         AppUpdater.checkAsync(this);
@@ -926,12 +928,13 @@ public class MainActivity extends Activity {
 
         // v3.21：H5 / 数据热更新入口。改引导文案、路线、教学楼坐标不用再重装 APK。
         final TextView hotStatusText = new TextView(this);
-        hotStatusText.setText(HotAssets.describe(this));
+        hotStatusText.setText(HotAssets.describe(this)
+                + "\n· 步数参数：" + StepProfile.describe());
         hotStatusText.setTextSize(11);
         hotStatusText.setTextColor(Color.parseColor("#667085"));
         hotStatusText.setPadding(0, dp(10), 0, 0);
         checkCard.addView(hotStatusText);
-        Button hotButton = button("检查在线更新（H5 / 路线数据）",
+        Button hotButton = button("检查在线更新（H5 / 路线 / 步数参数）",
                 Color.parseColor("#EFF4FF"), Color.parseColor("#3538CD"), R.drawable.ic_check);
         LinearLayout.LayoutParams hotLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -941,7 +944,9 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) {
                 hotStatusText.setText("正在检查在线更新…");
                 final String result = HotAssets.refreshNow(MainActivity.this);
-                hotStatusText.setText(result + "\n" + HotAssets.describe(MainActivity.this));
+                StepProfile.reload(MainActivity.this);
+                hotStatusText.setText(result + "\n" + HotAssets.describe(MainActivity.this)
+                        + "\n· 步数参数：" + StepProfile.describe());
                 Toast.makeText(MainActivity.this,
                         result.startsWith("✓") ? "更新成功" : "请看自检卡片说明",
                         Toast.LENGTH_SHORT).show();
@@ -1168,6 +1173,15 @@ public class MainActivity extends Activity {
         stepSimCheck.setChecked(prefs.getBoolean("stepSim", true));
         configCard.addView(stepSimCheck);
 
+        // v3.35：物理震动脉冲（可选实验通道，默认关）。
+        // 无 Xposed 时靠马达机械激励本机加速度计；有 Xposed 时无需开启。
+        stepVibrateCheck = new CheckBox(this);
+        stepVibrateCheck.setText("物理震动脉冲（实验·无 Xposed 辅助，默认关）");
+        stepVibrateCheck.setTextColor(Color.parseColor("#667085"));
+        stepVibrateCheck.setTextSize(12);
+        stepVibrateCheck.setChecked(prefs.getBoolean("stepVibrate", false));
+        configCard.addView(stepVibrateCheck);
+
         Button drawButton = button("在地图上画路线（推荐）", Color.parseColor("#12B76A"), Color.WHITE, R.drawable.ic_map);
         LinearLayout.LayoutParams drawLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1359,6 +1373,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 TrackConfig.stop();
+                StepVibrator.stop();
                 Intent i = new Intent(MainActivity.this, RunService.class);
                 i.setAction(RunService.ACTION_STOP);
                 startService(i);
@@ -1787,9 +1802,18 @@ public class MainActivity extends Activity {
             float km = Float.parseFloat(targetEdit.getText().toString().trim());
             float sp = Float.parseFloat(speedEdit.getText().toString().trim());
             boolean stepSim = stepSimCheck != null && stepSimCheck.isChecked();
-            prefs.edit().putBoolean("stepSim", stepSim).apply();
+            boolean stepVibrate = stepVibrateCheck != null && stepVibrateCheck.isChecked();
+            prefs.edit().putBoolean("stepSim", stepSim)
+                    .putBoolean("stepVibrate", stepVibrate).apply();
             boolean ok = TrackConfig.write(true, currentRoute, km, sp,
                     paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0, stepSim);
+            if (stepVibrate) {
+                boolean vibe = StepVibrator.start(this, sp);
+                appendLog(vibe ? "已启动物理震动脉冲（与步频同步）"
+                               : "本机不支持震动或权限不足，已跳过震动脉冲");
+            } else {
+                StepVibrator.stop();
+            }
             appendLog(ok ? "已写入容器模块配置（com.lptiyu.tanke）"
                          : "配置写入失败：请检查 Download 目录写权限");
             TraceLog.run(this, "开始轨迹", String.format(Locale.getDefault(),

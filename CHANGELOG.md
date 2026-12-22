@@ -5,6 +5,84 @@
 
 ---
 
+## v3.36 · 步数参数热更新 + 震动物理通道自适应闭环
+
+**背景**：用户指出项目已设热更新，要求把步数模拟在本机跑通，不必每次重装 APK 调参。
+
+**改动**：
+- 新增 `StepProfile.java` 与 `app/src/main/assets/step_profile.json`：把峰/谷幅值、震动占空比、步频倍率、最小步距、自适应开关与目标步频纳入 `HotAssets` 白名单；在线改 JSON + `hot_manifest.json` 版本号后，App 点「检查在线更新」即生效，断网回落内置配置。
+- `StepEngine.accelAxis` / `stepHz` 读取热更参数，保留 38 / 26 内置兜底。
+- `StepVibrator.java` 升级为**自检 + 自适应闭环**：新增 `TYPE_GYROSCOPE` 探针报 `gyroMax(deg/s)`；每 3 秒按 `z9.a.b` 判据输出 `svmMax / svmMin / mad180 / stepsPerMin / duty / interval / verdict`；`autoTune` 开启时，`verdict=WEAK` 自动加大占空比（+0.08，上限 0.75）重放，检出步频低于目标 80% 时自动缩短间隔（不低于 `minIntervalMs` 默认 280ms）；诊断保留最近 8 行便于观察调优轨迹。
+- `MainActivity`：启动初始化 `StepProfile`，热更新按钮改「检查在线更新（H5 / 路线 / 步数参数）」并即时刷新生效参数；Manifest 与 `build.sh` 升 55 / 3.36。
+- `update/version.json` 同步指向 `RunPilot-v3.36.apk`，本机 App 内「检查新版本」可直接下载安装。
+
+**验证**：`bash build.sh` exit 0，v2/v3 签名通过、指纹 `59397b73…` 不变；APK 384,726 B，dex 365,276 B（SHA256 `1921f9caa8677910a9791c85…`），内含 `StepProfile` / `step_profile.json` / `autoTune=` / `gyroMax=` 及 v3.34 总闸标识。**真机自检诊断仍待上机确认。**
+
+---
+
+## v3.35 · 物理震动脉冲（可选实验通道，默认关）
+
+**背景**：用户要求「震动、陀螺仪都加上」，核心诉求是「怎么在安卓本机实现步数成功模拟」。
+
+**必须讲清的物理边界**：真机 Android 的 `SensorManager` 只有读接口，普通 App 无法凭空写入加速度计/陀螺仪事件；马达震动是机械激励，加速度计能真实拾取，但马达主频 150~200Hz 远高于人体步频 1~3Hz，看到的是震动包络而非纯步态波，能否被 `z9.a.b` 计步取决于机型马达强度、握持/桌面耦合与采样率，且持续震动有「摇步器」识别风险与耗电问题。因此震动只作为**无 Xposed 环境或需要真实物理 IMU 输入时的实验性辅助**，默认关闭；主力仍是 v3.34 的 `dispatchSensorEvent` QUEUE hook（陀螺仪与姿态通道已同频同相注入）。
+
+**改动**：
+- 新增 `StepVibrator.java`：由 `StepEngine.stepHz(speed)` 派生节拍，周期 ≈324ms（185 spm），占空比 45%，保证相邻峰间隔 >250ms（满足 `z9.a.b` 最小步间隔）；API 26+ 用 `VibrationEffect.createWaveform(pattern, 0)`，有振幅控制时强制 255 满幅，低版本用 `vibrate(long[], int)`；启停写 `/sdcard/Download/runpilot_vibe_diag.txt`。
+- **真实加速度自检**：本类同时注册 `TYPE_ACCELEROMETER` 监听，按 `z9.a.b` 判据实时统计 `svmMax / svmMin / mad180 / stepsPerMin`，每 3 秒落盘并给 `verdict=OK` 或 `WEAK`，无 adb 也能判定震动是否真的够强、能否被乐跑计步。
+- `MainActivity` 配置卡片新增「物理震动脉冲（实验·无 Xposed 辅助，默认关）」勾选，随开始/停止启停与持久化。
+- `AndroidManifest.xml` 补 `android.permission.VIBRATE`，升 54 / 3.35；`build.sh` 产物改 `RunPilot-v3.35.apk`。
+
+**验证**：`bash build.sh` exit 0，v2/v3 签名通过、指纹 `59397b73…` 不变；dex 358,600 B（SHA256 `d4f4a3a9b49ae75926177140…`）含 `StepVibrator` / `runpilot_vibe_diag.txt` 与 v3.34 全部总闸标识。**真机未验证。**
+
+**本机落地路线（如实）**：
+1. 已 root + LSPosed 或 VMOS Pro 内置 Xposed → 把模块作用域挂到 `com.lptiyu.tanke`（含 `:mult`），重启乐跑进程；看 `runpilot_sensor_diag.txt` 的 `path=QUEUE / calls(+N) / applied(+N)`，这是唯一能让步数/陀螺仪真正被替换的软件路径。
+2. 无 root / 无 Xposed（免框架模拟位置路线）→ 软件层无法注入传感器事件；震动只是机械辅助，最稳的是真实物理晃动手机，或在电脑上用 MuMu Android 12 + 官方 4.3.0/4.3.1 + 关 ROOT 跑上游 `shake` 闭环。
+
+---
+
+## v3.34 · 步数=0 结构性修复（传感器事件总闸 + 陀螺仪补全 + 无 adb 落盘诊断）
+
+**背景**：v3.33.1 修掉了两条 listener 路径互相抵消的问题，但步数问题仍未真机确认。回归全部历史与上游逆向资料后确认：v3.27~v3.33.1 一直把 hook 挂在 `registerListener → listener.onSensorChanged` 这条链上，依赖「listener 是 Java 对象、对象身份不被加固校验、回调方法能被 Xposed 定位」三个前提；任一不成立即静默失效。波形本身经 Python 复现 `z9.a.b` 判据验证（10/20/50/100Hz 检出率 1.00，SVM 峰 58.9 / 谷 16.5，MAD 14.4 判跑步），无需再调参。
+
+**参考的上游经验**：
+- `wmuj/budao-lepao` 的 `lepao/sensors.py` 逆向注释：`z9.a.onSensorChanged` 监听 `TYPE_ACCELEROMETER` 取 SVM；`z9.a.b` 判「先升后降 且 (连续下降≥2 或 峰值≥18)」为峰，再要求「距上一步≥250ms 且 峰谷差≥动态阈值(1.3~4.3)」记 1 步；`RunHelper.f43775o1` 180 样本 MAD >5 跑步 / (2,5] 走 / <1.5 静止；`cheatMonitoringPlan1/4/5/6` 校验状态与新增步数。
+- Android `SystemSensorManager$SensorEventQueue.dispatchSensorEvent(int, float[], int, long)`：JNI 把样本传进来后，方法内部 `System.arraycopy(values, 0, t.values, ...)` 才回调 `mListener.onSensorChanged(t)`。在 before 阶段改 `values`，所有 listener 生效，且完全不碰 listener 对象身份。
+- CN109146558A / StackOverflow「使用 xposed 注入陀螺仪事件」均以此方法为注入点。
+
+**改动（`SensorSpoof.java`）**：
+1. **新增主路径 QUEUE**：hook `android.hardware.SystemSensorManager$SensorEventQueue.dispatchSensorEvent`（含 OEM 变体兜底），在 `arraycopy` 之前改写 `param.args[1]`；用 `mManager.mHandleToSensor.get(handle)` 反查 `Sensor.getType()`，并从 `registerListener` 参数登记 `handle→type` 作为查表兜底。天然覆盖 `registerListener` 全部重载、Handler/List 参数、加固 listener 身份校验。
+2. **双路径全局互斥**：QUEUE 装上后 `registerListener` 只登记 handle 映射、不动 listener 对象，listener 侧 `spoof()` 直接返回；QUEUE 未装上才回退 v3.33.1 的 DIRECT/PROXY 路径。保证每个物理事件只改写一次、`StepEngine.phase` 只推进一次。
+3. **陀螺仪与姿态通道补全**：在原有 `TYPE_GYROSCOPE` / `TYPE_ROTATION_VECTOR` 同频同相仿真基础上，补 `TYPE_GYROSCOPE_UNCALIBRATED` / `TYPE_ACCELEROMETER_UNCALIBRATED` / `TYPE_GAME_ROTATION_VECTOR`，避免 App 注册未校准通道时 IMU 仍恒定。
+4. **无 adb 落盘诊断**：每 3 秒写 `/sdcard/Download/runpilot_sensor_diag.txt`（`path / calls(+N) / applied(+N) / active / speed / sensorType / queue`），VMOS Pro 等无标准 adb 环境可直接用文件管理器查看；logcat 同步保留 `[RunPilot] spoof diag`。
+5. 编译桩 `XposedHelpers` 补 `getIntField`。
+
+**验证**：`bash build.sh` exit 0，v2/v3 签名通过、指纹 `59397b73…` 不变、可覆盖安装；versionCode 53 / versionName 3.34；产物 `output/RunPilot-v3.34.apk`（380,560 B），dex 356,144 B（SHA256 `a86bd5d95f4d74d6…`）含 `dispatchSensorEvent hooked` / `mHandleToSensor` / `runpilot_sensor_diag.txt` 等标识。**真机 logcat / 落盘诊断未跑，步数是否恢复仍待真机确认。**
+
+**必要前提（如实）**：本修复只在 Xposed/LSPosed/VMOS 确实注入 `com.lptiyu.tanke`（含 `:mult` 子进程）时生效。若手机走的是 RunPilot 免框架「模拟位置信息应用」路线，Xposed 代码根本不会执行，此时步数只能靠物理/虚拟化传感器脉冲（上游 MuMu `shake` 方案，约 85 spm 上限）产生，软件层无法在真机免 root 下凭空造出加速度事件。先看 `runpilot_sensor_diag.txt` 的 `calls(+N)` 是否为 0 即可区分这两种情况。
+
+---
+
+## v3.33.1 · 步数=0 接续修复（v3.33 两条路径互相抵消）
+
+**背景**：v3.33 声称修复了"hook 没挂上"，但用户仍反馈步数问题、且无真机日志确认。本次做代码级复核，发现 v3.33 的修复自身存在确定性缺陷——两条路径不是互补而是互相抵消。
+
+**诊断（静态审查，三条确凿缺陷）**：
+1. **双路径同时执行**：v3.33 的 `registerListener` before hook 里，先 `hookListenerClass()` 直接 hook listener 具体类的 `onSensorChanged`，随后**无条件**又把 `p.args[0]` 换成动态代理。后果：
+   - 加固 App 对 listener 做身份校验（`instanceof` 具体类）时，代理对象被拒 → 回调根本不进 `spoof()` → 步数恒 0，正好抵消"直接 hook 不改对象身份"的设计初衷；
+   - 即使不校验，直接 hook 改写一次 + 代理 `invoke` 再改一次，`spoof()` 对同一帧调用两次、`StepEngine.phase` 被推进两次 → 步频翻倍、波形错乱。
+2. **去重集合先标记后成功**：`hookListenerClass` 在尝试 hook **之前**就 `HOOKED_LISTENER_CLASSES.add(key)`，一旦 hook 失败该 key 永久占位，后续重试一律被 `return` 跳过——加固场景首次拿到的类未就绪时，会把"没挂上"固化成永久状态。
+3. **无运行期判据**：日志只有"hook 安装成功"，没有"spoof 是否真的在改值"，真机无法区分"回调没进来 / 状态没驱动 / 配速闸门拦截"三种情况。
+
+**改动（`SensorSpoof.java`）**：
+1. 两条路径改为互斥：`hookListenerClass()` 返回 boolean，直接 hook 成功即 `return` 并保持原 listener 对象身份；仅当沿继承链找不到声明 `onSensorChanged` 的类、确实 hook 不上时，才回退到动态代理。
+2. `HOOKED_LISTENER_CLASSES` 改为**成功后才登记**，失败不占位、允许后续重试；`contains` 命中即视为已挂。
+3. 新增限频诊断日志 `spoof diag`（每 3 秒一条）：`calls / applied / active / speed / sensorType`，真机过滤 `[RunPilot] spoof diag` 可一眼定位卡在哪道闸。
+4. 新增 `spoof path=DIRECT/PROXY` 日志，确认当前走的是哪条路径。
+
+**验证**：`bash build.sh` exit 0，编译 346 class files，v2/v3 签名通过、指纹 `59397b73…` 不变、可覆盖安装。新 dex 352752 B（SHA256 `276a524a48c191a868a12b0a…`）含全部修复标识；旧 dex 351860 B 无。**静态/构建层通过；真机 logcat 未跑，故"步数是否恢复"仍待真机确认。**
+
+---
+
 ## v3.33 · 步数根因修复（hook 没挂上，非波形问题）
 
 **用户反馈**：步数还是问题，要求仔细查清乐跑机制再解决。

@@ -67,16 +67,17 @@
 - **依赖**：必须借助 Xposed 框架（LSPosed / 太极）把本模块挂进微信进程。Shizuku 只是授权工具，不能 hook 微信；免 root 环境可用 VMOS 自带的 Xposed
 - **风险须知**：模拟定位可能被目标应用的服务端风控识别，存在账号被限制的可能；效果因机型/系统/版本而异，不作保证
 
-### 三、乐跑步数 + 传感器仿真（v3.33，按逆向类名重写 hook）
+### 三、乐跑步数 + 传感器仿真（v3.34，事件总闸 hook）
 
 - **乐跑真实机制（逆向确认）**：`z9.a.onSensorChanged` 监听加速度计取三轴合成矢量 SVM=`sqrt(x²+y²+z²)`；`z9.a.b` 判定「先升后降 且 (连续下降≥2 或 峰值≥18)」为峰，再要求「距上一步≥250ms 且 峰谷差≥动态阈值(1.3~4.3)」记 1 步；`RunHelper.f43775o1` 用 180 样本 MAD 判运动状态（>5 跑步 / (2,5] 走 / <1.5 静止）；`cheatMonitoringPlan4/5/6` 校验「新增步数 ≤ step_num」累计作弊
-- **波形已仿真验证**：当前 9.8→38→26→9.8 梯形脉冲 + 三轴同相，在 20/50/100Hz 采样下检出步数都是真实步数的 100%，SVM 峰谷 16.5~58.9（峰值远超 18），MAD 14.4（判「跑步」）。波形本身正确
-- **v3.33 真正的根因修复**：此前反复调波形没用，是 hook 没挂上——`registerListener` 只 hook 了 3 个重载、漏掉所有带 Handler/List 的重载（乐跑/高德常走这些）；改用 `hookAllMethods` 覆盖全部重载，并新增「直接 hook listener 具体类 onSensorChanged」路径（不替换对象，规避加固 App 对动态代理对象的身份校验）
-- **生效自检**：logcat 过滤 `[RunPilot]`，应出现 `registerListener all-overloads hooked: N` 和 `listener onSensorChanged hooked: ...`；没有则说明 hook 未挂，需按实际类名调整
-- **陀螺仪跨轴校验**：与加速度同频同相位，摆臂幅度 ~2 rad/s，过「峰值前后 200ms 内角速度 ≥15°/s、相位差 <±80ms、相关 >0.7」的校验
+- **波形已仿真验证**：当前 9.8→38→26→9.8 梯形脉冲 + 三轴同相，在 10/20/50/100Hz 采样下检出步数都是真实步数的 100%，SVM 峰谷 16.5~58.9（峰值远超 18），MAD 14.4（判「跑步」）。波形本身正确
+- **v3.34 结构修复**：此前 v3.27~v3.33.1 一直挂在 `registerListener → listener.onSensorChanged` 链上，依赖 listener 对象身份不被加固校验；改为 hook 唯一的事件总闸 `SystemSensorManager$SensorEventQueue.dispatchSensorEvent`，在 `arraycopy` 之前改写 `values` 数组，不替换 listener 对象、天然覆盖全部 `registerListener` 重载。原 DIRECT/PROXY 路径降级为互斥兜底，仅当总闸未装上时启用
+- **生效自检（无需 adb）**：每 3 秒写 `/sdcard/Download/runpilot_sensor_diag.txt`；logcat 过滤 `[RunPilot] spoof diag`。应看 `path=QUEUE`、`calls(+N)>0`、`applied(+N)>0`、`active=true`、`speed>0.25`。`calls(+N)=0` 说明模块未注入乐跑进程或 native 直读传感器；`active=false` 说明配置未驱动
+- **陀螺仪与姿态补全**：`TYPE_GYROSCOPE` / `TYPE_GYROSCOPE_UNCALIBRATED` 与加速度同频同相位、摆臂幅度 ~2 rad/s，过「峰值前后 200ms 内角速度 ≥15°/s、相位差 <±80ms、相关 >0.7」的跨轴校验；同步覆盖 `TYPE_ROTATION_VECTOR` / `TYPE_GAME_ROTATION_VECTOR` / `TYPE_LINEAR_ACCELERATION` / 未校准加速度通道
 - **静止保护**：起跑前/暂停时恢复真实传感器值，让 MAD 正确判静止，避免锁定在峰值制造新假象
 - 跑步配置卡片有「步数+陀螺仪仿真」开关，默认开、可关闭回退；STEP_COUNTER 保留为微信兼容层
-- **边界**：只覆盖走 Java 传感器回调的 App；native 层直接读 `/dev/sensor` 或服务端步态画像（配速-步频一致性）无法覆盖，效果以实机验证为准
+- **物理震动脉冲（v3.35，可选实验通道，默认关）**：配置卡片可勾选，按步频节拍驱动马达机械激励本机加速度计，节拍与 `StepEngine.stepHz` 同源（≈324ms/步、占空比 45%，相邻峰间隔 >250ms），有振幅控制时强制满幅；同时自检本机真实加速度，按 `z9.a.b` 判据每 3 秒写 `/sdcard/Download/runpilot_vibe_diag.txt`（`svmMax / mad180 / stepsPerMin / verdict`），不连 adb 即可判定是否达标。注意马达主频 150~200Hz 远高于步频，效果随机型/握持差异大，且有耗电与「摇步器」识别风险，不能替代 Xposed 注入
+- **边界**：只在 Xposed/LSPosed/VMOS 确实注入 `com.lptiyu.tanke`（含 `:mult` 子进程）时生效；免框架「模拟位置信息应用」路线不会执行任何 Xposed 代码，Java 层无法凭空写入传感器事件，此时只能靠真实物理晃动或模拟器 shake 网关。native 层直接读 `/dev/sensor` 或服务端步态画像同样无法覆盖，效果以实机验证为准
 
 ## 实测范围
 
@@ -101,14 +102,18 @@ CHANGELOG.md                          完整版本演进与开发过程（v1.0 �
 
 ## 在线热更新（v3.21+）
 
-原生注入逻辑（定位/无障碍/Xposed）必须随 APK 走，但页面与数据可在线更新，
-改引导文案、地图、内置路线、教学楼坐标**不用重装 APK**：
+原生注入逻辑（定位/无障碍/Xposed）必须随 APK 走，但页面、数据与**步数参数**可在线更新，
+改引导文案、地图、内置路线、教学楼坐标、震动占空比/步频/峰谷幅值**不用重装 APK**：
 
 - App 启动后台静默拉取 `assets/hot_manifest.json`，版本变化才下载对应文件；
 - 下载内容存本地私有目录，WebView 与 JSON 读取统一走 `HotAssets`，断网自动回落内置 assets；
 - 默认源 GitHub raw，备用 jsDelivr CDN；App 自检卡片可手动「检查在线更新」。
 
 维护方法：改完某个 H5/JSON 后，把 `hot_manifest.json` 里对应版本 +1 并同步仓库即可。
+
+**步数参数热更新（v3.36）**：`assets/step_profile.json` 控制 `peak / valley / duty / cadenceBias / minIntervalMs / autoTune / targetSpm`。
+在线调参只改该文件并把 `hot_manifest.json` 中 `"step_profile.json"` 版本 +1，App 点「检查在线更新」即生效；
+`StepVibrator` 启动按 `StepProfile` 取值，`autoTune=true` 时按 `/sdcard/Download/runpilot_vibe_diag.txt` 的自检结果自动加大占空比/微调节拍。
 
 ## 构建
 

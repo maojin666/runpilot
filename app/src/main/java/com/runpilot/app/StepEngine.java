@@ -59,7 +59,9 @@ public final class StepEngine {
     public static synchronized double stepHz(double speed) {
         double s = Math.max(0.0, Math.min(6.0, speed));
         if (s < 0.25) return 0.0;
-        return Math.max(2.55, Math.min(3.15, 2.62 + s * 0.13));
+        double hz = Math.max(2.55, Math.min(3.15, 2.62 + s * 0.13));
+        // v3.36：热更可调步频倍率，用于对齐本机马达响应，仍受 z9.a.b 最小步距约束
+        return Math.max(2.20, Math.min(3.40, hz * StepProfile.cadenceBias()));
     }
 
     /**
@@ -95,23 +97,26 @@ public final class StepEngine {
      */
     public static float accelAxis(double phase) {
         double p = ((phase % PI2) + PI2) % PI2;
+        // v3.36：峰/谷幅值由热更 profile 提供，内置兜底 38 / 26
+        float peak = (float) StepProfile.peak();
+        float valley = (float) Math.min(StepProfile.valley(), peak - 2.0);
         // 梯形波：陡升 → 长高位平台 → 缓降 → 摆动相。
         // v3.28 的三角窄脉冲在低采样率(≤10Hz)下会被漏采（仿真：5Hz只数出39%）。
         // 加宽「超阈值区间」到约 50% 占空比，让 10Hz 也能稳定捕获每个峰。
         if (p < 0.20 * Math.PI) {
-            // 着地冲击：9.81 → 38，陡升段
+            // 着地冲击：9.81 → peak，陡升段
             double t = p / (0.20 * Math.PI);
-            return GRAVITY + (PEAK - GRAVITY) * (float) t;
+            return GRAVITY + (peak - GRAVITY) * (float) t;
         }
         if (p < 0.95 * Math.PI) {
-            // 支撑/蹬地：38 → 26 长平台（宽峰，抗低采样漏采）
+            // 支撑/蹬地：peak → valley 长平台（宽峰，抗低采样漏采）
             double t = (p - 0.20 * Math.PI) / (0.75 * Math.PI);
-            return PEAK - (PEAK - VALLEY) * (float) t;
+            return peak - (peak - valley) * (float) t;
         }
         if (p < 1.25 * Math.PI) {
-            // 回落：26 → 9.81
+            // 回落：valley → 9.81
             double t = (p - 0.95 * Math.PI) / (0.30 * Math.PI);
-            return VALLEY - (VALLEY - GRAVITY) * (float) t;
+            return valley - (valley - GRAVITY) * (float) t;
         }
         // 摆动相：重力基线 + 小幅起伏（保方差，非零恒定）
         return GRAVITY + 0.4f * (float) Math.sin(p * 3.0);

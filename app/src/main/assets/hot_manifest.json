@@ -10,6 +10,7 @@
     "builtin_routes.json": 1,
     "campus_places.json": 1,
     "leaflet.css": 1,
-    "leaflet.js": 1
+    "leaflet.js": 1,
+    "step_profile.json": 1
   }
 }
