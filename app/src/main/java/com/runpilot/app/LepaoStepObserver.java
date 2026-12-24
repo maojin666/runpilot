@@ -16,15 +16,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 乐跑步数闭环观测器（v3.37，无 root / 无 Xposed 可用）。
+ * 乐跑步数闭环观测器（v3.38 风控联动版）。
  *
- * 无障碍服务在乐跑界面读取「步数」显示值，写入
+ * 无障碍服务在乐跑界面只读「步数」显示值，写入
  * /sdcard/Download/runpilot_lepao_steps.txt（保留最近 30 行）。
- * 它与 /sdcard/Download/runpilot_vibe_diag.txt（本机物理执行器自检）
- * 对照，直接回答「乐跑到底有没有在数步」：
- *   - steps 增长 → 步数问题已解决，保持当前通道；
- *   - 自检 OK 但 steps 不涨 → 说明客户端计步与服务端/界面不同步，
- *     按诊断调整 step_profile.json 热更参数即可。
+ * 并与 StepRisk 联动：按当前配速估算理论步数，若界面增量连续超额，
+ * 自动触发 StepVibrator 降额，避免步数曲线与配速脱节触发服务端风控。
  *
  * 只读界面，不点击、不修改任何目标 App 数据，节流 1 秒且仅在数值变化时落盘。
  */
@@ -33,9 +30,10 @@ public final class LepaoStepObserver {
     private static final String DIAG_FILE = "/sdcard/Download/runpilot_lepao_steps.txt";
     private static final int KEEP_LINES = 30;
     private static final long THROTTLE_MS = 1000L;
+    private static final int MAX_STEPS = 200000;
 
     private static final Pattern P_LABEL = Pattern.compile(
-            "(?:步数|总计步数|累计步数|已跑步数|步)\\s*[:：]?\\s*(\\d{1,6})");
+            "(?:步数|总计步数|累计步数|已跑步数|总步数)\\s*[:：]?\\s*(\\d{1,6})");
     private static final Pattern P_TRAIL = Pattern.compile(
             "(\\d{1,6})\\s*(?:步|steps?)", Pattern.CASE_INSENSITIVE);
 
@@ -49,6 +47,13 @@ public final class LepaoStepObserver {
     public static int lastSteps() { return lastSteps; }
     public static long lastChangeMs() { return lastChangeMs; }
     public static String lastSource() { return lastSource; }
+
+    public static void reset() {
+        lastSteps = -1;
+        lastChangeMs = 0L;
+        lastWriteMs = 0L;
+        lastSource = "none";
+    }
 
     public static void observe(AccessibilityEvent event, AccessibilityService service) {
         if (event == null || service == null) return;
@@ -65,17 +70,24 @@ public final class LepaoStepObserver {
         } catch (Throwable ignored) {
             return;
         }
-        if (value < 0 || value > 200000) return;
+        if (value < 0 || value > MAX_STEPS) return;
         // 单调递增保护：界面重启/切页时不要回退
         if (lastSteps >= 0 && value < lastSteps) return;
         if (value == lastSteps) return;
         int delta = lastSteps >= 0 ? (value - lastSteps) : 0;
+        long windowMs = lastChangeMs > 0 ? Math.min(10000L, now - lastChangeMs) : 1000L;
+        boolean suspect = delta > 0
+                && StepRisk.checkStepDelta(delta, windowMs, StepRisk.currentSpeed());
+        if (suspect) StepVibrator.degradeForRisk("STEP_SURGE +" + delta);
+
         lastSteps = value;
         lastChangeMs = now;
         lastWriteMs = now;
         lastSource = event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
                 ? "text-changed" : "window";
-        append("steps=" + value + " delta=+" + delta + " src=" + lastSource);
+        append("steps=" + value + " delta=+" + delta + " src=" + lastSource
+                + " risk=" + (suspect ? "SUSPECT_DERATE" : StepRisk.flag())
+                + " " + StepRisk.describe());
     }
 
     private static String extract(AccessibilityEvent event, AccessibilityService service) {
@@ -90,8 +102,8 @@ public final class LepaoStepObserver {
         // 2) 遍历窗口节点，找「步数」标签紧邻的纯数字
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return null;
+        List<AccessibilityNodeInfo> nodes = new ArrayList<AccessibilityNodeInfo>();
         try {
-            List<AccessibilityNodeInfo> nodes = new ArrayList<AccessibilityNodeInfo>();
             collect(root, nodes, 0, 320);
             boolean hasStepLabel = false;
             List<String> numbers = new ArrayList<String>();
@@ -103,7 +115,7 @@ public final class LepaoStepObserver {
                 if (s.isEmpty()) continue;
                 String hit = matchLabel(s);
                 if (hit != null) return hit;
-                if (s.contains("步") || s.toLowerCase(Locale.ROOT).contains("step")) {
+                if (s.contains("步数") || s.toLowerCase(Locale.ROOT).contains("step")) {
                     hasStepLabel = true;
                 }
                 if (s.matches("\\d{1,6}")) numbers.add(s);
@@ -114,13 +126,17 @@ public final class LepaoStepObserver {
                 for (String s : numbers) {
                     try {
                         int v = Integer.parseInt(s);
-                        if (v <= 200000 && v > max) max = v;
+                        if (v <= MAX_STEPS && v > max) max = v;
                     } catch (Throwable ignored) { }
                 }
                 if (max >= 0) return String.valueOf(max);
             }
         } catch (Throwable ignored) {
         } finally {
+            // 回收本次遍历取得的全部子节点，避免高频无障碍事件下的节点泄漏
+            for (int i = 1; i < nodes.size(); i++) {
+                try { nodes.get(i).recycle(); } catch (Throwable ignored) { }
+            }
             try { root.recycle(); } catch (Throwable ignored) { }
         }
         return null;

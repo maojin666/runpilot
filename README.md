@@ -111,7 +111,7 @@ CHANGELOG.md                          完整版本演进与开发过程（v1.0 �
 
 维护方法：改完某个 H5/JSON 后，把 `hot_manifest.json` 里对应版本 +1 并同步仓库即可。
 
-**步数参数热更新（v3.36 / v3.37）**：`assets/step_profile.json` 控制 `channel / peak / valley / duty / cadenceBias / minIntervalMs / autoTune / targetSpm / acousticGain / carrierHz`。
+**步数参数热更新（v3.36 / v3.37 / v3.38）**：`assets/step_profile.json` 控制 `channel / peak / valley / duty / cadenceBias / minIntervalMs / autoTune / targetSpm / acousticGain / carrierHz / riskGuard / thermalDerate / jitterPct / maxTuneRounds`。
 在线调参只改该文件并把 `hot_manifest.json` 中 `"step_profile.json"` 版本 +1，App 点「检查在线更新」即生效，且**正在运行的步数引擎实时重载**，不用重启；
 `StepVibrator` 按 `StepProfile` 取值，`autoTune=true` 时按 `/sdcard/Download/runpilot_vibe_diag.txt` 的自检结果自动轮换执行器通道、加大占空比、微调节拍。
 
@@ -124,9 +124,11 @@ CHANGELOG.md                          完整版本演进与开发过程（v1.0 �
 
 `channel=auto` 时每 3 秒按乐跑 `z9.a.b` 判据与 180 样本 MAD 统计真实检出步数，不达标自动轮换 `motor → both → acoustic → both(高占空比)`；达标后锁定并微调步频。
 
+**风控闸门（v3.38 `StepRisk`）**：8 步变周期序列（每步 ±5.5% 抖动 + 43s 慢变节律，步距 299~349ms、std 12ms，消除恒定方波特征）、隐含步幅 0.62~1.35m 生理钳制、12/20/30 分钟热降额、步数突变连续超额自动降额、自适应 12 轮上限；`RunService` 每秒同步配速到步频，低速/终点静默，服务销毁必停执行器。
+
 **双诊断闭环**：
-- `/sdcard/Download/runpilot_vibe_diag.txt` — 本机物理执行器自检（最近 10 行：`channel / svmMax / mad180 / motion / gyroMax / stepsPerMin / verdict / autoTune`）；
-- `/sdcard/Download/runpilot_lepao_steps.txt` — 无障碍只读乐跑界面步数（最近 30 行：`steps / delta`），开启无障碍服务即生效，直接确认乐跑是否在数步。
+- `/sdcard/Download/runpilot_vibe_diag.txt` — 本机物理执行器自检（最近 10 行：`channel / svmMax / mad180 / motion / gyroMax / stepsPerMin / verdict / risk=... / autoTune`）；
+- `/sdcard/Download/runpilot_lepao_steps.txt` — 无障碍只读乐跑界面步数（最近 30 行：`steps / delta / risk=...`），开启无障碍服务即生效，直接确认乐跑是否在数步。
 
 有 root + LSPosed/VMOS 时仍可启用 v3.34 的 `dispatchSensorEvent` 总闸 hook 直接替换传感器事件（诊断 `runpilot_sensor_diag.txt`），两条路线互不冲突。
 

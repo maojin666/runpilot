@@ -9,5 +9,9 @@
   "autoTune": true,
   "targetSpm": 185.0,
   "acousticGain": 0.85,
-  "carrierHz": 220
+  "carrierHz": 220,
+  "riskGuard": true,
+  "thermalDerate": true,
+  "jitterPct": 0.055,
+  "maxTuneRounds": 12
 }

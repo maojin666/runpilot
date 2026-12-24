@@ -108,9 +108,31 @@ public final class StepProfile {
         return (int) num("carrierHz", 220.0, 100.0, 4200.0);
     }
 
+    /** 总风控闸门开关（步幅一致性 / 步距抖动 / 热降额 / 突变降额）。 */
+    public static boolean riskGuard() {
+        return cfg.optBoolean("riskGuard", true);
+    }
+
+    /** 连续运行热降额开关。 */
+    public static boolean thermalDerate() {
+        return cfg.optBoolean("thermalDerate", true);
+    }
+
+    /** 每步步距随机抖动比例 0~0.12，打破恒定周期（默认 5.5%）。 */
+    public static double jitterPct() {
+        return num("jitterPct", 0.055, 0.0, 0.12);
+    }
+
+    /** auto 模式最大自适应轮次，防无限轮换。 */
+    public static int maxTuneRounds() {
+        return (int) num("maxTuneRounds", 12.0, 4.0, 40.0);
+    }
+
     public static String describe() {
         return "channel=" + channel() + " duty=" + String.format(java.util.Locale.US, "%.2f", duty())
                 + " spm=" + (int) targetSpm() + " carrier=" + carrierHz() + "Hz"
+                + " jitter=" + String.format(java.util.Locale.US, "%.3f", jitterPct())
+                + " guard=" + (riskGuard() ? "on" : "off")
                 + " autoTune=" + (autoTune() ? "on" : "off")
                 + (loadedAt > 0 ? " (hot)" : " (builtin)");
     }
@@ -122,7 +144,14 @@ public final class StepProfile {
     private static double num(String key, double def, double lo, double hi) {
         double v = def;
         try {
-            if (cfg.has(key)) v = cfg.optDouble(key, def);
+            if (cfg.has(key)) {
+                Object raw = cfg.opt(key);
+                if (raw instanceof Number) {
+                    v = ((Number) raw).doubleValue();
+                } else if (raw != null) {
+                    v = Double.parseDouble(raw.toString().trim());
+                }
+            }
         } catch (Throwable ignored) { }
         if (Double.isNaN(v) || Double.isInfinite(v)) v = def;
         return Math.max(lo, Math.min(hi, v));

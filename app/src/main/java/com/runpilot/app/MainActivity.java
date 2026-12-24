@@ -1374,6 +1374,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 TrackConfig.stop();
                 StepVibrator.stop();
+                LepaoStepObserver.reset();
                 Intent i = new Intent(MainActivity.this, RunService.class);
                 i.setAction(RunService.ACTION_STOP);
                 startService(i);
@@ -1743,6 +1744,7 @@ public class MainActivity extends Activity {
                     sb.append("· 自检诊断：/sdcard/Download/runpilot_vibe_diag.txt\n");
                     sb.append("· 乐跑步数：/sdcard/Download/runpilot_lepao_steps.txt\n");
                     sb.append("· 步数参数热更：").append(StepProfile.describe()).append('\n');
+                    sb.append("· 风控状态：").append(StepRisk.describe()).append('\n');
                     if (root) {
                         if (ls.startsWith("installed:")) {
                             sb.append("✓ 框架：已安装（LSPosed / EdXposed）\n");
@@ -1829,6 +1831,7 @@ public class MainActivity extends Activity {
             boolean ok = TrackConfig.write(true, currentRoute, km, sp,
                     paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0, stepSim);
             if (stepVibrate) {
+                LepaoStepObserver.reset();
                 boolean vibe = StepVibrator.start(this, sp);
                 appendLog(vibe ? "已启动本机步数仿真（" + StepVibrator.state()
                                + "，诊断见 runpilot_vibe_diag.txt）"

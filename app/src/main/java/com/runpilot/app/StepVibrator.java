@@ -9,41 +9,45 @@ import android.os.Build;
 import android.os.Vibrator;
 import android.os.VibrationEffect;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * 无 root 本机步数仿真多执行器调度器（v3.37 全面重写，兼容旧 StepVibrator API）。
+ * 无 root 本机步数仿真多执行器调度器（v3.38 风控强化版）。
  *
  * 真机 Android 的 SensorManager 只有读接口，普通 App 无法写入加速度/陀螺仪事件；
- * Shizuku / 无障碍 / 模拟位置都没有传感器注入权限。本机可软件驱动、且会被硬件
- * IMU 真实拾取的执行器有两类：
+ * 本机可软件驱动、且会被硬件 IMU 真实拾取的执行器有两类：
  *   1) 振动马达（Vibrator，满幅 255，按步频脉冲）
- *   2) 扬声器声学/低频激励（StepAcoustic，AudioTrack 合成 AM 调制低频，推动机身）
- * 两者频段、安装位置、激励方向互补，叠加后能覆盖更多机型与握持姿态。
+ *   2) 扬声器声学/低频激励（StepAcoustic，AudioTrack 合成 AM 调制低频）
  *
- * 自检 + 自适应闭环：
- *   同时注册 TYPE_ACCELEROMETER 与 TYPE_GYROSCOPE，按乐跑 z9.a.b 判据
- *   （先升后降 + 连续降≥2 或 峰值≥18；步距≥250ms；峰谷差≥动态阈值）
- *   与 RunHelper.f43775o1（180 样本 MAD 判运动状态）统计真实检出步数，
- *   每 3 秒写 /sdcard/Download/runpilot_vibe_diag.txt（保留最近 10 行）。
- *   auto 模式下若检出不足，自动轮换/组合执行器通道、加大占空比、微调节拍，
- *   直到 stepsPerMin 接近目标步频且 MAD 进入走/跑区间。
+ * v3.38 优化：
+ *   - 8 步变周期序列（StepRisk.nextInterval），马达与声学共用同一序列，
+ *     消除恒定 324ms 方波的机械周期性；每步仍 >= minIntervalMs，保住检出率；
+ *   - 热降额/突变降额、步幅生理一致性、自适应轮次上限；
+ *   - 与 RunService 的实时速度同步：配速变化同步步频，低速/终点自动静默；
+ *   - 修复 start() 先污染状态再 stop() 的顺序问题，异常时自动降级到可用通道。
  *
- * 参数全部来自热更 step_profile.json，调参不用重装 APK。
+ * 自检按乐跑 z9.a.b 判据 + 180 样本 MAD 统计真实检出步数，
+ * 每 3 秒写 /sdcard/Download/runpilot_vibe_diag.txt（保留最近 10 行）。
  */
 public final class StepVibrator {
 
     private static final String DIAG_FILE = "/sdcard/Download/runpilot_vibe_diag.txt";
     private static final int DIAG_KEEP_LINES = 10;
+    private static final int CYCLE_STEPS = 8;
 
     private static volatile boolean running = false;
-    private static long currentIntervalMs = 324L;
+    private static volatile boolean paused = false;
+    private static long baseIntervalMs = 324L;
+    private static long[] stepIntervals = new long[]{324L};
     private static double duty = 0.45;
-    private static int tuneRound = 0;
-    /** motor / both / acoustic */
+    private static double effectiveDuty = 0.45;
     private static String channel = "both";
     private static boolean channelLocked = false;
 
@@ -52,7 +56,6 @@ public final class StepVibrator {
     private static SensorEventListener probe;
     private static Context appCtx;
 
-    // 自检窗口：约 3 秒 / 180 个样本，与 RunHelper.f43775o1 对齐
     private static final List<Double> SVM_WINDOW = new ArrayList<Double>();
     private static long diagStartMs = 0L;
     private static double peakOfWindow = 0.0;
@@ -70,9 +73,13 @@ public final class StepVibrator {
 
     public static boolean supported(Context ctx) {
         if (ctx == null) return false;
-        Object s = ctx.getSystemService(Context.VIBRATOR_SERVICE);
-        boolean motor = s instanceof Vibrator && ((Vibrator) s).hasVibrator();
-        return motor || StepAcoustic.supported(ctx);
+        try {
+            Object s = ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            boolean motor = s instanceof Vibrator && ((Vibrator) s).hasVibrator();
+            return motor || StepAcoustic.supported(ctx);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static synchronized boolean start(Context ctx, double speed) {
@@ -81,34 +88,64 @@ public final class StepVibrator {
 
     public static synchronized boolean start(Context ctx, double speed, double dutyCycle) {
         if (ctx == null) return false;
+        // 先彻底清理旧状态，再绑定新上下文，避免 stop() 误记日志或残留监听
+        stop();
+        StepRisk.reset();
+        StepRisk.startClock();
         appCtx = ctx.getApplicationContext();
         Object s = ctx.getSystemService(Context.VIBRATOR_SERVICE);
         vibrator = (s instanceof Vibrator && ((Vibrator) s).hasVibrator()) ? (Vibrator) s : null;
-        stop();
         duty = clampDuty(dutyCycle);
-        tuneRound = 0;
         String prof = StepProfile.channel();
         channelLocked = !"auto".equals(prof);
         channel = "motor".equals(prof) ? "motor"
                 : "acoustic".equals(prof) ? "acoustic" : "both";
-        currentIntervalMs = intervalFor(speed);
-        play(currentIntervalMs);
+        baseIntervalMs = intervalFor(speed);
+        if (speed < 0.25) {
+            paused = true;
+            running = true;
+            appendDiag("started-paused speed=" + fmt(speed) + " profile=" + StepProfile.describe());
+            return false;
+        }
+        buildIntervals();
+        play();
         startProbe(ctx);
         running = true;
+        paused = false;
         appendDiag("started channel=" + channel + " cadence="
-                + fmt(60.0 * 1000.0 / currentIntervalMs) + " spm interval="
-                + currentIntervalMs + "ms duty=" + fmt(duty)
+                + fmt(60.0 * 1000.0 / baseIntervalMs) + " spm interval="
+                + baseIntervalMs + "ms duty=" + fmt(effectiveDuty)
                 + " motor=" + (vibrator != null) + " acoustic=" + StepAcoustic.isRunning()
                 + " profile=" + StepProfile.describe());
         return vibrator != null || StepAcoustic.isRunning();
     }
 
+    /** RunService 每秒调用：配速变化同步步频，低速/终点静默，恢复后自动续跑。 */
     public static synchronized void updateSpeed(double speed) {
         if (!running) return;
+        if (!(speed >= 0.25)) {
+            if (!paused) {
+                paused = true;
+                silence();
+                appendDiag("paused speed=" + fmt(speed) + " risk=" + StepRisk.flag());
+            }
+            return;
+        }
         long next = intervalFor(speed);
-        if (Math.abs(next - currentIntervalMs) < 8L) return;
-        currentIntervalMs = next;
-        play(currentIntervalMs);
+        if (paused) {
+            paused = false;
+            StepRisk.startClock();
+            baseIntervalMs = next;
+            buildIntervals();
+            play();
+            startProbe(appCtx);
+            appendDiag("resumed speed=" + fmt(speed) + " interval=" + baseIntervalMs + "ms");
+            return;
+        }
+        if (Math.abs(next - baseIntervalMs) < 8L) return;
+        baseIntervalMs = next;
+        buildIntervals();
+        play();
     }
 
     /** 热更参数落地后立即生效，无需停止/重新开始跑步。 */
@@ -122,12 +159,40 @@ public final class StepVibrator {
             channel = "both";
         }
         duty = clampDuty(StepProfile.duty());
-        play(currentIntervalMs);
-        appendDiag("profile-reload channel=" + channel + " duty=" + fmt(duty)
+        if (!paused) play();
+        appendDiag("profile-reload channel=" + channel + " duty=" + fmt(effectiveDuty)
                 + " profile=" + StepProfile.describe());
     }
 
+    /** 观测器发现步数异常后调用：抬升降额档位并立即重算占空比。 */
+    public static synchronized void degradeForRisk(String reason) {
+        if (!running || paused) return;
+        play();
+        appendDiag("risk-degrade reason=" + reason + " " + StepRisk.describe());
+    }
+
     public static synchronized void stop() {
+        silence();
+        if (running && !paused) {
+            appendDiag("stopped " + StepRisk.describe());
+        } else if (running) {
+            appendDiag("stopped(paused) " + StepRisk.describe());
+        }
+        running = false;
+        paused = false;
+        appCtx = null;
+        StepRisk.reset();
+    }
+
+    public static boolean isRunning() { return running && !paused; }
+
+    public static String state() {
+        return "channel=" + channel + " motor=" + (vibrator != null)
+                + " acoustic=" + StepAcoustic.isRunning()
+                + " " + StepRisk.describe();
+    }
+
+    private static synchronized void silence() {
         if (vibrator != null) {
             try { vibrator.cancel(); } catch (Throwable ignored) { }
         }
@@ -137,17 +202,6 @@ public final class StepVibrator {
             probe = null;
         }
         sensorManager = null;
-        if (running) {
-            running = false;
-            appendDiag("stopped");
-        }
-    }
-
-    public static boolean isRunning() { return running; }
-
-    public static String state() {
-        return "channel=" + channel + " motor=" + (vibrator != null)
-                + " acoustic=" + StepAcoustic.isRunning();
     }
 
     private static double clampDuty(double v) {
@@ -158,34 +212,65 @@ public final class StepVibrator {
         double hz = StepEngine.stepHz(speed);
         if (hz <= 0) return 324L;
         long ms = (long) Math.round(1000.0 / hz);
-        // z9.a.b 要求相邻步 >=250ms；留安全余量，不低于 profile.minIntervalMs()（默认 280ms）
+        // z9.a.b 要求相邻步 >=250ms；留安全余量，不低于 profile.minIntervalMs()
         return Math.max(StepProfile.minIntervalMs(), Math.min(600L, ms));
     }
 
-    private static void play(long intervalMs) {
+    /** 生成 8 步变周期序列，马达与声学共用，保证跨执行器相位/步距一致。 */
+    private static void buildIntervals() {
+        long[] out = new long[CYCLE_STEPS];
+        for (int i = 0; i < CYCLE_STEPS; i++) {
+            out[i] = StepRisk.nextInterval(baseIntervalMs);
+        }
+        stepIntervals = out;
+    }
+
+    private static void play() {
+        effectiveDuty = StepRisk.derateDuty(duty);
         boolean useMotor = vibrator != null && !"acoustic".equals(channel);
-        boolean useAcoustic = !"motor".equals(channel);
-        long onMs = Math.max(60L, Math.round(intervalMs * duty));
-        long offMs = Math.max(120L, intervalMs - onMs);
+        boolean useAcoustic = !"motor".equals(channel) && appCtx != null;
+
         if (useMotor) {
-            long[] pattern = new long[]{0L, onMs, offMs};
-            if (Build.VERSION.SDK_INT >= 26) {
-                VibrationEffect effect = (Build.VERSION.SDK_INT >= 30 && vibrator.hasAmplitudeControl())
-                        ? VibrationEffect.createWaveform(pattern, new int[]{0, 255, 0}, 0)
-                        : VibrationEffect.createWaveform(pattern, 0);
-                vibrator.vibrate(effect);
-            } else {
-                vibrator.vibrate(pattern, 0);
+            try {
+                // 8 步变周期波形：一次下发一个完整循环，避免逐次 vibrator.vibrate 的 IO 抖动
+                long[] pattern = new long[1 + stepIntervals.length * 2];
+                int[] amplitudes = new int[pattern.length];
+                int idx = 0;
+                pattern[idx] = 0L;
+                amplitudes[idx++] = 0;
+                for (long iv : stepIntervals) {
+                    long on = Math.max(60L, Math.min(iv - 120L, Math.round(iv * effectiveDuty)));
+                    long off = Math.max(120L, iv - on);
+                    pattern[idx] = on;
+                    amplitudes[idx++] = 255;
+                    pattern[idx] = off;
+                    amplitudes[idx++] = 0;
+                }
+                if (Build.VERSION.SDK_INT >= 26) {
+                    VibrationEffect effect = (Build.VERSION.SDK_INT >= 30 && vibrator.hasAmplitudeControl())
+                            ? VibrationEffect.createWaveform(pattern, amplitudes, 0)
+                            : VibrationEffect.createWaveform(pattern, 0);
+                    vibrator.vibrate(effect);
+                } else {
+                    vibrator.vibrate(pattern, 0);
+                }
+            } catch (Throwable t) {
+                // 马达异常时立刻切到声学通道，避免静默失败
+                appendDiag("motor-failed=" + String.valueOf(t.getMessage()));
+                useMotor = false;
+                if (useAcoustic) channel = "acoustic";
             }
         } else if (vibrator != null) {
             try { vibrator.cancel(); } catch (Throwable ignored) { }
         }
+
         if (useAcoustic) {
-            boolean ok = StepAcoustic.start(appCtx, intervalMs, duty,
+            boolean ok = StepAcoustic.start(appCtx, stepIntervals, effectiveDuty,
                     StepProfile.acousticGain(), StepProfile.carrierHz());
             if (!ok) {
                 appendDiag("acoustic-unavailable: " + StepAcoustic.failReason());
                 if (useMotor) channel = "motor";
+                else channel = "none";
             }
         } else {
             StepAcoustic.stop();
@@ -194,6 +279,7 @@ public final class StepVibrator {
 
     /** 注册本机加速度 + 陀螺仪监听，实测物理执行器产生的峰谷、MAD 与角速度。 */
     private static void startProbe(Context ctx) {
+        if (ctx == null) return;
         try {
             sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
             if (sensorManager == null) return;
@@ -205,6 +291,7 @@ public final class StepVibrator {
                 @Override public void onSensorChanged(SensorEvent event) {
                     if (event == null || event.values == null) return;
                     if (event.sensor != null && event.sensor.getType() == Sensor.TYPE_GYROSCOPE) {
+                        if (event.values.length < 3) return;
                         double g = Math.sqrt(event.values[0] * event.values[0]
                                 + event.values[1] * event.values[1]
                                 + event.values[2] * event.values[2]);
@@ -274,16 +361,16 @@ public final class StepVibrator {
         }
         prevSvm = svm;
 
-        if (now - diagStartMs >= 3000L && !SVM_WINDOW.isEmpty()) {
+        long span = now - diagStartMs;
+        if (span >= 3000L && !SVM_WINDOW.isEmpty()) {
             double sum = 0.0;
             for (double v : SVM_WINDOW) sum += v;
             double mean = sum / SVM_WINDOW.size();
             double mad = 0.0;
             for (double v : SVM_WINDOW) mad += Math.abs(v - mean);
             mad /= SVM_WINDOW.size();
-            int spm = (int) Math.round(detSteps * 60000.0 / (now - diagStartMs));
+            int spm = (int) Math.round(detSteps * 60000.0 / span);
             String motion = mad > 5.0 ? "RUN" : (mad > 2.0 ? "WALK" : "STILL");
-            // 与乐跑判据对齐：检出步数达目标 55% 且 MAD 进入走/跑区间即算达标
             boolean pass = spm >= StepProfile.targetSpm() * 0.55 && mad > 2.0;
             String tune = autoTune(spm, mad, pass);
             appendDiag("probe channel=" + channel
@@ -291,35 +378,35 @@ public final class StepVibrator {
                     + " mad180=" + fmt(mad) + " motion=" + motion
                     + " gyroMax=" + fmt(gyroMaxOfWindow * 57.2958) + "deg/s"
                     + " steps=" + detSteps + " stepsPerMin=" + spm
-                    + " duty=" + fmt(duty) + " interval=" + currentIntervalMs + "ms"
+                    + " duty=" + fmt(effectiveDuty) + " interval=" + baseIntervalMs + "ms"
                     + " verdict=" + (pass ? "OK" : "WEAK")
+                    + " " + StepRisk.describe()
                     + (tune.isEmpty() ? "" : " autoTune=" + tune));
             resetProbe();
-            detSteps = 0; // 跨窗口只报窗口内步数
         }
     }
 
-    /**
-     * 自适应闭环：
-     *   auto 模式按 motor → both → acoustic → both(高占空比) 轮换，
-     *   找到达标组合后锁定，仅微调步频；
-     *   固定通道模式只调占空比与间隔。
-     */
     private static synchronized String autoTune(int spm, double mad, boolean pass) {
         if (!StepProfile.autoTune() || !running) return "";
+        double target = StepProfile.targetSpm();
         if (pass) {
-            double target = StepProfile.targetSpm();
-            if (spm < target * 0.80 && tuneRound < 6) {
-                long next = Math.max(StepProfile.minIntervalMs(), currentIntervalMs - 16L);
-                if (next < currentIntervalMs) {
-                    currentIntervalMs = next;
-                    tuneRound++;
-                    play(currentIntervalMs);
-                    return "interval-" + currentIntervalMs + "ms";
-                }
+            if (spm < target * 0.80 && baseIntervalMs > StepProfile.minIntervalMs()
+                    && StepRisk.tuneRounds() < 6) {
+                baseIntervalMs = Math.max(StepProfile.minIntervalMs(), baseIntervalMs - 16L);
+                StepRisk.canTune();
+                buildIntervals();
+                play();
+                return "interval-" + baseIntervalMs + "ms";
+            }
+            if (spm > target * 1.30 && baseIntervalMs < 560L) {
+                baseIntervalMs = Math.min(560L, baseIntervalMs + 16L);
+                buildIntervals();
+                play();
+                return "interval+" + baseIntervalMs + "ms(over-step)";
             }
             return "";
         }
+        if (!StepRisk.canTune()) return "risk=TUNE_CAP";
         if (!channelLocked) {
             String next;
             if ("motor".equals(channel)) next = "both";
@@ -329,15 +416,14 @@ public final class StepVibrator {
                 duty = clampDuty(duty + 0.08);
             }
             channel = next;
-            tuneRound++;
-            play(currentIntervalMs);
-            return "switch=" + channel + " duty=" + fmt(duty) + " round=" + tuneRound;
+            buildIntervals();
+            play();
+            return "switch=" + channel + " duty=" + fmt(effectiveDuty) + " " + StepRisk.describe();
         }
-        if (duty >= 0.74) return "duty-MAX(握紧手机/贴硬桌面提高耦合)";
+        if (duty >= 0.745) return "duty-MAX(握紧手机/贴硬桌面提高耦合)";
         duty = clampDuty(duty + 0.08);
-        tuneRound++;
-        play(currentIntervalMs);
-        return "duty+" + fmt(duty) + " round=" + tuneRound;
+        play();
+        return "duty+" + fmt(effectiveDuty) + " " + StepRisk.describe();
     }
 
     private static void appendDiag(String text) {
@@ -346,8 +432,8 @@ public final class StepVibrator {
             File f = new File(DIAG_FILE);
             List<String> lines = new ArrayList<String>();
             if (f.isFile()) {
-                java.io.BufferedReader r = new java.io.BufferedReader(
-                        new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"));
+                BufferedReader r = new BufferedReader(
+                        new InputStreamReader(new FileInputStream(f), "UTF-8"));
                 try {
                     String s;
                     while ((s = r.readLine()) != null) {
@@ -373,6 +459,6 @@ public final class StepVibrator {
     }
 
     private static String fmt(double v) {
-        return String.format(java.util.Locale.US, "%.1f", v);
+        return String.format(Locale.US, "%.1f", v);
     }
 }

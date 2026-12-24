@@ -61,7 +61,9 @@ public final class StepEngine {
         if (s < 0.25) return 0.0;
         double hz = Math.max(2.55, Math.min(3.15, 2.62 + s * 0.13));
         // v3.36：热更可调步频倍率，用于对齐本机马达响应，仍受 z9.a.b 最小步距约束
-        return Math.max(2.20, Math.min(3.40, hz * StepProfile.cadenceBias()));
+        double tuned = Math.max(2.20, Math.min(3.40, hz * StepProfile.cadenceBias()));
+        // v3.38：步幅生理一致性闸门，防止热更参数把配速-步频拉脱节
+        return StepRisk.guardHz(s, tuned);
     }
 
     /**
@@ -118,8 +120,11 @@ public final class StepEngine {
             double t = (p - 0.95 * Math.PI) / (0.30 * Math.PI);
             return valley - (valley - GRAVITY) * (float) t;
         }
-        // 摆动相：重力基线 + 小幅起伏（保方差，非零恒定）
-        return GRAVITY + 0.4f * (float) Math.sin(p * 3.0);
+        // 摆动相：重力基线 + 生理微起伏（v3.38 加确定性非谐波分量，打破机械周期）
+        double biome = StepProfile.riskGuard()
+                ? (0.28 * Math.sin(p * 7.0) + 0.15 * Math.cos(p * 11.0 + 0.4))
+                : 0.0;
+        return GRAVITY + (float) (0.4 * Math.sin(p * 3.0) + biome);
     }
 
     /** 线性加速度（去重力）：accelAxis - 9.81。乐跑若注册它判运动状态，同样有峰谷。 */

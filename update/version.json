@@ -1,7 +1,7 @@
 {
-  "versionCode": 56,
-  "versionName": "3.37",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.37.apk",
-  "changelog": "1. 【无 root 本机步数全面实现】新增扬声器声学/低频激励通道（StepAcoustic），与振动马达组成双执行器，频段/机身位置互补，完全免 root、无 Xposed\n2. 【自适应闭环】channel=auto 每 3 秒按乐跑 z9.a.b 判据 + 180 样本 MAD 统计真实检出步数，不达标自动轮换 motor → both → acoustic → both(高占空比) 并微调占空比/步距\n3. 【乐跑步数闭环观测】新增 LepaoStepObserver，无障碍只读乐跑界面步数写 /sdcard/Download/runpilot_lepao_steps.txt，与 runpilot_vibe_diag.txt 对照直接确认是否在数步\n4. 【热更新实时生效】step_profile.json 增 channel/acousticGain/carrierHz，参数热更落地后正在跑的步数引擎立即重载，不用重启；AppUpdater 加备用源与 cache-bust 绕开 raw 缓存\n5. 本机步数仿真默认开，自检面板改无 root 本机模式优先；签名指纹不变，可直接覆盖安装",
+  "versionCode": 57,
+  "versionName": "3.38",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.38.apk",
+  "changelog": "1. 【风控强化】新增 StepRisk 四道闸门：8 步变周期抖动（±5.5% + 43s 慢节律）消除恒定方波特征、隐含步幅 0.62~1.35m 生理钳制、12/20/30 分钟热降额、步数突变连续超额自动降额，自适应轮换设 12 轮上限\n2. 【步数模拟增强】马达与扬声器声学共用 8 步变周期序列；仿真 200 步检出 99.5%、最小步距 300ms；RunService 每秒同步配速到步频，低速/终点静默，服务销毁必停执行器\n3. 【代码修复】StepAcoustic 按实际 PCM 分配 MODE_STATIC 缓冲并校验 write 返回值（修复 v3.37 固定 65536B 导致的截断/静音隐患）；LepaoStepObserver 回收全部无障碍节点防泄漏；StepVibrator 修复 start 状态污染顺序与异常通道降级\n4. 【热更新】step_profile.json 增 riskGuard / thermalDerate / jitterPct / maxTuneRounds，版本号升 3，在线可调风控强度\n5. 签名指纹不变，可直接覆盖安装",
   "force": false
 }

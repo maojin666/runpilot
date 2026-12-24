@@ -136,6 +136,7 @@ public class RunService extends Service {
                 GeoPoint p = lastInjectPoint != null
                         ? lastInjectPoint
                         : RouteUtils.positionAt(route, Math.max(0, traveled - 0.1), autoReverse).point;
+                StepVibrator.updateSpeed(0);
                 boolean hok = pushWithRetry(p.lat, p.lng, 0, 0, 4.0f);
                 handlePushResult(hok);
                 broadcast("已跑满目标距离，正在锁定终点。请在乐跑里点「结束」，再回来点「停止」", true);
@@ -171,6 +172,7 @@ public class RunService extends Service {
                 instantSpeed = 0;
                 RouteUtils.Position end = RouteUtils.positionAt(route, targetMeters, autoReverse);
                 lastInjectPoint = end.point;
+                StepVibrator.updateSpeed(0);
                 boolean eok = pushWithRetry(end.point.lat, end.point.lng, end.bearing, 0, 4.0f);
                 handlePushResult(eok);
                 saveState();
@@ -487,6 +489,9 @@ public class RunService extends Service {
             if (step > 0 && step < 50) gpsMeters += step;
         }
         lastInjectPoint = new GeoPoint(jLat, jLng);
+        // v3.38：配速-步频实时同步；低速/达标静默，避免终点继续产生步数
+        StepRisk.observeSpeed(speedNow);
+        StepVibrator.updateSpeed(speedNow);
         return pushWithRetry(jLat, jLng, pos.bearing, speedNow, 4.0f);
     }
 
@@ -507,6 +512,7 @@ public class RunService extends Service {
     private void stopRun(String message) {
         running = false;
         holding = false;
+        StepVibrator.stop();
         resumeLock = false;
         clearState();
         if (handler != null) handler.removeCallbacks(tickRunnable);
@@ -544,6 +550,7 @@ public class RunService extends Service {
     public void onDestroy() {
         boolean wasRunning = running;
         running = false;
+        StepVibrator.stop();
         if (handler != null) handler.removeCallbacks(tickRunnable);
         // v3.8：异常销毁时不要主动撤掉 test provider；否则乐跑马上回落到真实 GPS。
         // 只有用户明确点「停止」时才在 stopRun() 里清掉。

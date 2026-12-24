@@ -5,6 +5,27 @@
 
 ---
 
+## v3.38 · 代码优化 + 风控强化 + 步距去周期化
+
+**背景**：v3.37 的马达/声学执行器按固定 324ms 方波循环，恒定步距是典型机械周期特征；`StepAcoustic` 的 `MODE_STATIC` 缓冲固定 65536B 小于 6 步 PCM（约 171KB），存在写入截断/静音隐患；`StepVibrator.updateSpeed` 定义了却没有调用方，配速与步频脱节；`RunService` 异常销毁时执行器不会停机。
+
+**新增 `StepRisk.java`（四道风控闸门）**：
+- 步幅生理一致性：由 `speed / hz` 反算隐含步幅，钳在 0.62~1.35m，防止热更 `cadenceBias` 把配速-步频拉脱节；
+- 步距去周期化：每步间隔叠加 ±5.5% 有界随机抖动 + 43s 慢变节律，下界 ≥280ms（保住 `z9.a.b` 250ms 最小步距），上界 ≤1.18×基准；
+- 长时间热降额：连续 12/20/30 分钟逐级降低占空比（0.92/0.84/0.76），降低马达/扬声器发热与异常功耗；
+- 步数突变降额：由 `LepaoStepObserver` 比对界面步数增量与理论步数，连续 2 个窗口超额自动降额；`autoTune` 增加 12 轮上限防无限轮换。
+
+**代码优化**：
+- `StepAcoustic` 按实际 PCM 长度分配 `MODE_STATIC` 缓冲，校验 `write()` 返回值，支持 8 步变周期序列与 6ms 淡入淡出，`supported()` 缓存探针结果；修复 `update()` 缓冲不足时的重建逻辑；
+- `StepVibrator` 生成 8 步变周期序列，马达与声学共用同一组 intervals；修复 `start()` 先污染状态再 `stop()` 的顺序问题；异常时自动降级到可用通道；`updateSpeed` 接入 `RunService`，低速/终点静默并自动续跑；`stop` 清理全部监听与上下文；
+- `StepEngine` 摆动相加确定性非谐波微起伏，打破波形完美周期；`StepProfile` 增 `riskGuard / thermalDerate / jitterPct / maxTuneRounds` 并支持字符串数字容错；
+- `LepaoStepObserver` 回收全部遍历节点防无障碍泄漏，收紧步数标签正则避免裸「步」误匹配，联动 `StepRisk` 输出 `risk=`；`RunService.stopRun/onDestroy` 停机执行器；`MainActivity` 自检面板显示风控状态。
+- `hot_manifest.json` 的 `step_profile.json` 升 3；Manifest / `build.sh` 升 57 / 3.38。
+
+**验证**：`bash build.sh` exit 0，v2/v3 签名通过、指纹 `59397b73…` 不变；APK 397,014 B，dex 382,008 B（SHA256 `9f53d39c28ee0b59d8332638…`），含 `StepRisk` / `STRIDE_CLAMP` / `JITTER` / `THERMAL_DERATE` / `SUSPECT_DERATE` / `TUNE_CAP` 标识。Python 复现 `z9.a.b` 判据仿真：200 步变周期序列步距 299~349ms、std 12.0ms（固定方波为 0）、检出 199/200（99.5%）、最小步距 300ms，风控抖动未降低检出率。真机诊断待回传。
+
+---
+
 ## v3.37 · 无 root 本机全面实现（马达 + 声学双执行器 + 乐跑步数闭环观测）
 
 **背景**：用户要求「完全无 root 环境下全面实现功能，最主要把步道乐跑步数问题解决掉」。
