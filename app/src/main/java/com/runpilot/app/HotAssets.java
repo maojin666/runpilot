@@ -229,6 +229,9 @@ public final class HotAssets {
               .putLong(KEY_LAST_OK, System.currentTimeMillis())
               .apply();
 
+            // v3.37：参数类热更（step_profile.json）同步落地后立即生效到正在运行的步数引擎
+            StepProfile.reload(c);
+
             report.append("✓ 热更新完成：更新 ").append(updated)
                   .append(" 个，未变 ").append(kept)
                   .append(" 个，失败 ").append(failed).append(" 个\n")
@@ -257,6 +260,7 @@ public final class HotAssets {
         }
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(KEY_VERSIONS).putLong(KEY_LAST_OK, 0L).apply();
+        StepProfile.reload(c);
         return "已清除 " + n + " 个热更文件，回到内置资源";
     }
 

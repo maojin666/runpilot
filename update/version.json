@@ -1,7 +1,7 @@
 {
-  "versionCode": 55,
-  "versionName": "3.36",
-  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.36.apk",
-  "changelog": "1. 【步数参数热更新】新增 step_profile.json，峰谷幅值/震动占空比/步频倍率/最小步距全部在线可调，App 点『检查在线更新』即生效，不需要重装 APK 调参\n2. 【震动物理通道自适应闭环】新增陀螺仪探针，诊断行增加 gyroMax(deg/s)、duty、interval、verdict；自检 WEAK 时自动加大占空比重放，步频偏低时自动缩短间隔\n3. 诊断文件 /sdcard/Download/runpilot_vibe_diag.txt 保留最近 8 行，可直接看自动调优轨迹\n4. 保留 v3.34 传感器事件总闸 hook（dispatchSensorEvent + 陀螺仪/姿态通道）与 v3.35 物理震动脉冲\n5. 签名指纹不变，可直接覆盖安装",
+  "versionCode": 56,
+  "versionName": "3.37",
+  "url": "https://raw.githubusercontent.com/maojin666/runpilot/main/update/RunPilot-v3.37.apk",
+  "changelog": "1. 【无 root 本机步数全面实现】新增扬声器声学/低频激励通道（StepAcoustic），与振动马达组成双执行器，频段/机身位置互补，完全免 root、无 Xposed\n2. 【自适应闭环】channel=auto 每 3 秒按乐跑 z9.a.b 判据 + 180 样本 MAD 统计真实检出步数，不达标自动轮换 motor → both → acoustic → both(高占空比) 并微调占空比/步距\n3. 【乐跑步数闭环观测】新增 LepaoStepObserver，无障碍只读乐跑界面步数写 /sdcard/Download/runpilot_lepao_steps.txt，与 runpilot_vibe_diag.txt 对照直接确认是否在数步\n4. 【热更新实时生效】step_profile.json 增 channel/acousticGain/carrierHz，参数热更落地后正在跑的步数引擎立即重载，不用重启；AppUpdater 加备用源与 cache-bust 绕开 raw 缓存\n5. 本机步数仿真默认开，自检面板改无 root 本机模式优先；签名指纹不变，可直接覆盖安装",
   "force": false
 }

@@ -5,6 +5,25 @@
 
 ---
 
+## v3.37 · 无 root 本机全面实现（马达 + 声学双执行器 + 乐跑步数闭环观测）
+
+**背景**：用户要求「完全无 root 环境下全面实现功能，最主要把步道乐跑步数问题解决掉」。
+
+**判定**：真机 `SensorManager` 只读，无 root 无法向系统写入传感器事件；但本机普通 App 可驱动的物理执行器不止振动马达一个，扬声器低频/声学激励是第二类，且两者频段、机身位置、激励方向互补。之前只做马达单通道，耦合不足时没有退路。
+
+**改动**：
+- 新增 `StepAcoustic.java`：用 `AudioTrack` 合成步频 AM 调制的低频脉冲（默认 220Hz + 次谐波，载波/增益热更可调），满幅推动机身，被 MEMS 加速度计与陀螺仪真实拾取；启动临时推高 STREAM_MUSIC、停止恢复；无需任何权限与 root；循环播放兼容 API 21~35 的 `setLoopPoints` 签名差异。
+- `StepVibrator.java` 升级为多执行器调度器：`channel=auto/motor/acoustic/both`；`auto` 模式每 3 秒按乐跑 `z9.a.b` 判据与 `RunHelper.f43775o1` MAD 判据统计真实检出步数，不达标时自动在 `motor → both → acoustic → both(高占空比)` 间轮换并微调占空比/间隔，达标后锁定；`verdict` 改为与乐跑一致的「检出步数达目标 55% 且 MAD>2（`WALK`/`RUN`）」，不再用人为抬高的 `peak≥18` 硬门槛；诊断保留最近 10 行，新增 `channel / motion / gyroMax / autoTune=switch=...`。
+- 新增 `LepaoStepObserver.java` + 无障碍 `typeViewTextChanged` 事件：只读乐跑界面「步数」文本，写 `/sdcard/Download/runpilot_lepao_steps.txt`（保留 30 行，1 秒节流、单调递增保护），与 `runpilot_vibe_diag.txt` 对照，直接确认乐跑是否在数步。
+- `StepProfile` 扩展 `channel / acousticGain / carrierHz`，`HotAssets.refreshNow` / `clear` 后自动 `StepProfile.reload` → `StepVibrator.applyProfile()`，**正在跑的步数引擎实时生效，不用重启**；`hot_manifest.json` 的 `step_profile.json` 升 2。
+- `AppUpdater` 加 `?t=` cache-bust 与 jsDelivr 备用源，绕开 GitHub raw 的 300 秒边缘缓存。
+- `MainActivity`：「本机步数仿真（马达+声学·免 root）」改为默认开；自检面板改为无 root 本机模式优先（马达/振幅控制/声学/无障碍步数观测/诊断路径/热更参数），不再显示「root 不可用这条路走不通」。
+- Manifest 补 `MODIFY_AUDIO_SETTINGS`，升 56 / 3.37；`build.sh` 产物改 `RunPilot-v3.37.apk`。
+
+**验证**：`bash build.sh` exit 0，v2/v3 签名通过、指纹 `59397b73…` 不变；APK 392,918 B，dex 374,620 B（SHA256 `2dc972f1e796bf6543fdb95c…`），含 `StepAcoustic` / `LepaoStepObserver` / `runpilot_lepao_steps.txt` / `autoTune=switch=` 及 v3.34 总闸标识。真机诊断待回传。
+
+---
+
 ## v3.36 · 步数参数热更新 + 震动物理通道自适应闭环
 
 **背景**：用户指出项目已设热更新，要求把步数模拟在本机跑通，不必每次重装 APK 调参。

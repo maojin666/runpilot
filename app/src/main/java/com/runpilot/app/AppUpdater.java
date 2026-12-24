@@ -118,8 +118,15 @@ public final class AppUpdater {
         }
     }
 
+    /** 备用源：jsDelivr CDN，GitHub raw 有 300 秒边缘缓存时用它兜底。 */
+    private static final String VERSION_CDN =
+            "https://cdn.jsdelivr.net/gh/maojin666/runpilot@main/update/version.json";
+
     private static Info fetch() throws Exception {
-        String json = httpGet(VERSION_URL);
+        // 加 cache-bust 参数，避免 raw.githubusercontent.com 的 300s 边缘缓存挡住新版提示
+        String bust = "?t=" + System.currentTimeMillis();
+        String json = httpGet(VERSION_URL + bust);
+        if (json == null || json.trim().isEmpty()) json = httpGet(VERSION_CDN + bust);
         if (json == null || json.trim().isEmpty()) return null;
         JSONObject o = new JSONObject(json);
         Info info = new Info();

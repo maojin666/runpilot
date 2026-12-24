@@ -742,7 +742,7 @@ public class MainActivity extends Activity {
         subtitle.setPadding(0, dp(3), 0, 0);
         heroText.addView(subtitle);
         TextView tagline = new TextView(this);
-        tagline.setText("以福师大本校路线为主 · 外校可自画路线 · 免 root（微信打卡需 Xposed 框架）");
+        tagline.setText("以福师大本校路线为主 · 外校可自画路线 · 免 root 本机步数仿真（马达+声学）");
         tagline.setTextColor(Color.parseColor("#C6EED6"));
         tagline.setTextSize(10);
         tagline.setPadding(0, dp(2), 0, 0);
@@ -1173,13 +1173,13 @@ public class MainActivity extends Activity {
         stepSimCheck.setChecked(prefs.getBoolean("stepSim", true));
         configCard.addView(stepSimCheck);
 
-        // v3.35：物理震动脉冲（可选实验通道，默认关）。
-        // 无 Xposed 时靠马达机械激励本机加速度计；有 Xposed 时无需开启。
+        // v3.37：无 root 本机步数仿真主通道（马达 + 扬声器声学，默认开）。
+        // 真机无 root 时这是唯一可软件驱动、且会被硬件 IMU 真实拾取的执行器组合。
         stepVibrateCheck = new CheckBox(this);
-        stepVibrateCheck.setText("物理震动脉冲（实验·无 Xposed 辅助，默认关）");
-        stepVibrateCheck.setTextColor(Color.parseColor("#667085"));
-        stepVibrateCheck.setTextSize(12);
-        stepVibrateCheck.setChecked(prefs.getBoolean("stepVibrate", false));
+        stepVibrateCheck.setText("本机步数仿真（马达+声学·免 root，默认开）");
+        stepVibrateCheck.setTextColor(Color.parseColor("#344054"));
+        stepVibrateCheck.setTextSize(13);
+        stepVibrateCheck.setChecked(prefs.getBoolean("stepVibrate", true));
         configCard.addView(stepVibrateCheck);
 
         Button drawButton = button("在地图上画路线（推荐）", Color.parseColor("#12B76A"), Color.WHITE, R.drawable.ic_map);
@@ -1724,26 +1724,47 @@ public class MainActivity extends Activity {
                         return;
                     }
                     final StringBuilder sb = new StringBuilder();
-                    sb.append(root ? "✓ root：已获取（su 可用）\n" : "✗ root：不可用，这条路走不通\n");
-                    if (ls.startsWith("installed:")) {
-                        sb.append("✓ 框架：已安装（LSPosed / EdXposed）\n");
-                    } else if (ls.startsWith("taichi:")) {
-                        sb.append("✓ 框架：太极·阳 已安装\n");
-                    } else if ("magisk-only".equals(ls)) {
-                        sb.append("! 框架：只有 Magisk，还需刷 LSPosed，或改用「太极·阳」\n");
-                    } else if ("root-only".equals(ls)) {
-                        sb.append("· 框架：没有 Magisk/LSPosed → 装「太极·阳」，它只要 root\n");
-                    } else {
-                        sb.append("✗ 框架：未检测到\n");
+                    Object vib = getSystemService(android.content.Context.VIBRATOR_SERVICE);
+                    boolean motor = vib instanceof android.os.Vibrator
+                            && ((android.os.Vibrator) vib).hasVibrator();
+                    boolean amp = motor && Build.VERSION.SDK_INT >= 30
+                            && ((android.os.Vibrator) vib).hasAmplitudeControl();
+                    boolean acoustic = StepAcoustic.supported(MainActivity.this);
+                    boolean a11y = AutoActivateService.connected();
+                    sb.append(root ? "✓ root：已获取（su 可用，可选 Xposed 通道）\n"
+                                   : "✓ 无 root 本机模式：可用（模拟位置 + 马达/声学物理步数）\n");
+                    sb.append("· 振动马达：").append(motor ? "有" : "无")
+                      .append(amp ? "（满幅 255 可调）" : "").append('\n');
+                    sb.append("· 声学/低频激励：").append(acoustic ? "可用" : "不可用").append('\n');
+                    sb.append("· 无障碍步数观测：").append(a11y ? "已开启" : "未开启（开启后可直读乐跑步数）")
+                      .append(LepaoStepObserver.lastSteps() >= 0
+                              ? " · 当前 " + LepaoStepObserver.lastSteps() + " 步" : "")
+                      .append('\n');
+                    sb.append("· 自检诊断：/sdcard/Download/runpilot_vibe_diag.txt\n");
+                    sb.append("· 乐跑步数：/sdcard/Download/runpilot_lepao_steps.txt\n");
+                    sb.append("· 步数参数热更：").append(StepProfile.describe()).append('\n');
+                    if (root) {
+                        if (ls.startsWith("installed:")) {
+                            sb.append("✓ 框架：已安装（LSPosed / EdXposed）\n");
+                        } else if (ls.startsWith("taichi:")) {
+                            sb.append("✓ 框架：太极·阳 已安装\n");
+                        } else if ("magisk-only".equals(ls)) {
+                            sb.append("! 框架：只有 Magisk，还需刷 LSPosed，或改用「太极·阳」\n");
+                        } else if ("root-only".equals(ls)) {
+                            sb.append("· 框架：没有 Magisk/LSPosed → 装「太极·阳」，它只要 root\n");
+                        } else {
+                            sb.append("· 框架：未检测到（不影响无 root 本机模式）\n");
+                        }
+                        sb.append("· 模拟位置 appops：").append(ops).append('\n');
+                        sb.append(scoped ? "· 框架已初始化（作用域请在框架里确认已勾选「步道乐跑」）\n"
+                                         : "· 框架未初始化：如需 Xposed 通道，先启用模块并勾选「步道乐跑」\n");
+                        sb.append(hookOk ? "✓ 模块已注入乐跑进程（有回执）\n"
+                                         : "· 乐跑还没启动过，注入回执未生成\n");
                     }
-                    sb.append("· 模拟位置 appops：").append(ops).append('\n');
-                    sb.append(scoped ? "· 框架已初始化（作用域请在框架里确认已勾选「步道乐跑」）\n"
-                                     : "! 框架未初始化：先去启用模块并勾选「步道乐跑」\n");
                     if (!lepao) sb.append("! 未检测到步道乐跑（先装它）\n");
-                    sb.append(hookOk ? "✓ 模块已注入乐跑进程（有回执）\n"
-                                     : "· 乐跑还没启动过，注入回执未生成\n");
-                    sb.append("\n推荐顺序：装太极·阳 → 启用模块并勾选步道乐跑 → 点上面「root 一键授权」→ 一键自检 → 开始");
-                    final boolean allOk = root;
+                    sb.append("\n本机步骤：勾选「本机步数仿真」→ 点开始 → 手机握紧或贴硬桌面 → "
+                            + "看 vibe_diag 是否 verdict=OK → 开乐跑对照 lepao_steps 是否增长");
+                    final boolean allOk = motor || acoustic;
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             rootProbing = false;
@@ -1809,8 +1830,9 @@ public class MainActivity extends Activity {
                     paceSpinner.getSelectedItemPosition(), reverseCheck.isChecked(), 0, stepSim);
             if (stepVibrate) {
                 boolean vibe = StepVibrator.start(this, sp);
-                appendLog(vibe ? "已启动物理震动脉冲（与步频同步）"
-                               : "本机不支持震动或权限不足，已跳过震动脉冲");
+                appendLog(vibe ? "已启动本机步数仿真（" + StepVibrator.state()
+                               + "，诊断见 runpilot_vibe_diag.txt）"
+                               : "本机无可用的马达/声学执行器，已跳过步数仿真");
             } else {
                 StepVibrator.stop();
             }

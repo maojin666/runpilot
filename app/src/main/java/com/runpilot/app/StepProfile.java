@@ -47,6 +47,8 @@ public final class StepProfile {
         } catch (Throwable ignored) {
             // 保留上一份有效配置
         }
+        // 正在运行的步数引擎立即应用新参数
+        StepVibrator.applyProfile();
     }
 
     public static double peak() {
@@ -71,7 +73,7 @@ public final class StepProfile {
         return (int) num("minIntervalMs", 280.0, 270.0, 500.0);
     }
 
-    /** 自检发现 WEAK 时是否自动提高占空比 / 微调节拍。 */
+    /** 自检发现 WEAK 时是否自动提高占空比 / 微调节拍 / 切换执行器通道。 */
     public static boolean autoTune() {
         return cfg.optBoolean("autoTune", true);
     }
@@ -81,10 +83,34 @@ public final class StepProfile {
         return num("targetSpm", 185.0, 120.0, 215.0);
     }
 
+    /**
+     * 执行器通道：
+     *   auto     —— 自适应，在 motor / motor+acoustic / acoustic 之间自动择优（默认）
+     *   motor    —— 仅振动马达
+     *   acoustic —— 仅扬声器声学/低频激励
+     *   both     —— 马达 + 声学同步双通道
+     */
+    public static String channel() {
+        String v = cfg.optString("channel", "auto");
+        if (v == null) return "auto";
+        v = v.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("motor".equals(v) || "acoustic".equals(v) || "both".equals(v)) return v;
+        return "auto";
+    }
+
+    /** 声学通道增益 0.0~1.0，1.0 为满幅。 */
+    public static double acousticGain() {
+        return num("acousticGain", 0.85, 0.0, 1.0);
+    }
+
+    /** 声学载波频率（Hz）：180~400Hz 偏纸盆物理推动，1500~4000Hz 偏 MEMS 谐振耦合。 */
+    public static int carrierHz() {
+        return (int) num("carrierHz", 220.0, 100.0, 4200.0);
+    }
+
     public static String describe() {
-        return "peak=" + (int) peak() + " valley=" + (int) valley()
-                + " duty=" + String.format(java.util.Locale.US, "%.2f", duty())
-                + " spm=" + (int) targetSpm()
+        return "channel=" + channel() + " duty=" + String.format(java.util.Locale.US, "%.2f", duty())
+                + " spm=" + (int) targetSpm() + " carrier=" + carrierHz() + "Hz"
                 + " autoTune=" + (autoTune() ? "on" : "off")
                 + (loadedAt > 0 ? " (hot)" : " (builtin)");
     }

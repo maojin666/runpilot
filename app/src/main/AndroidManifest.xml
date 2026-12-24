@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.runpilot.app"
-    android:versionCode="55"
-    android:versionName="3.36">
+    android:versionCode="56"
+    android:versionName="3.37">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
 
@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- v3.35 可选物理震动脉冲：机械激励本机加速度计，默认关闭 -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- v3.22 应用内升级：允许拉起系统安装界面更新自身（不是内置 APK，不触发报毒特征） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

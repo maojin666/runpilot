@@ -111,9 +111,24 @@ CHANGELOG.md                          完整版本演进与开发过程（v1.0 �
 
 维护方法：改完某个 H5/JSON 后，把 `hot_manifest.json` 里对应版本 +1 并同步仓库即可。
 
-**步数参数热更新（v3.36）**：`assets/step_profile.json` 控制 `peak / valley / duty / cadenceBias / minIntervalMs / autoTune / targetSpm`。
-在线调参只改该文件并把 `hot_manifest.json` 中 `"step_profile.json"` 版本 +1，App 点「检查在线更新」即生效；
-`StepVibrator` 启动按 `StepProfile` 取值，`autoTune=true` 时按 `/sdcard/Download/runpilot_vibe_diag.txt` 的自检结果自动加大占空比/微调节拍。
+**步数参数热更新（v3.36 / v3.37）**：`assets/step_profile.json` 控制 `channel / peak / valley / duty / cadenceBias / minIntervalMs / autoTune / targetSpm / acousticGain / carrierHz`。
+在线调参只改该文件并把 `hot_manifest.json` 中 `"step_profile.json"` 版本 +1，App 点「检查在线更新」即生效，且**正在运行的步数引擎实时重载**，不用重启；
+`StepVibrator` 按 `StepProfile` 取值，`autoTune=true` 时按 `/sdcard/Download/runpilot_vibe_diag.txt` 的自检结果自动轮换执行器通道、加大占空比、微调节拍。
+
+## 无 root 本机步数仿真（v3.37 主通道）
+
+真机 `SensorManager` 只读，普通 App 无法注入传感器事件；本机可软件驱动、且会被硬件 IMU 真实拾取的执行器有两类：
+
+1. **振动马达**（`StepVibrator`）：满幅 255 波形，按 `StepEngine.stepHz` 派生步频，相邻峰 ≥280ms。
+2. **扬声器声学/低频激励**（`StepAcoustic`）：`AudioTrack` 合成步频 AM 调制的低频脉冲（默认 220Hz + 次谐波），纸盆位移推动机身，被加速度计/陀螺仪拾取；与马达频段、安装位置互补。
+
+`channel=auto` 时每 3 秒按乐跑 `z9.a.b` 判据与 180 样本 MAD 统计真实检出步数，不达标自动轮换 `motor → both → acoustic → both(高占空比)`；达标后锁定并微调步频。
+
+**双诊断闭环**：
+- `/sdcard/Download/runpilot_vibe_diag.txt` — 本机物理执行器自检（最近 10 行：`channel / svmMax / mad180 / motion / gyroMax / stepsPerMin / verdict / autoTune`）；
+- `/sdcard/Download/runpilot_lepao_steps.txt` — 无障碍只读乐跑界面步数（最近 30 行：`steps / delta`），开启无障碍服务即生效，直接确认乐跑是否在数步。
+
+有 root + LSPosed/VMOS 时仍可启用 v3.34 的 `dispatchSensorEvent` 总闸 hook 直接替换传感器事件（诊断 `runpilot_sensor_diag.txt`），两条路线互不冲突。
 
 ## 构建
 

@@ -126,6 +126,8 @@ public class AutoActivateService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
+        // v3.37：独立观测乐跑步数，不依赖自动点击开关，形成无 root 闭环诊断
+        LepaoStepObserver.observe(event, this);
         long now = SystemClock.elapsedRealtime();
 
         // 内容变化事件节流：这是卡顿的主要来源

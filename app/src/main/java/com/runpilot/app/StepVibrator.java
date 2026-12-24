@@ -15,41 +15,42 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 物理震动脉冲驱动器 + 真实加速度/角速度自检 + 自适应闭环校准（v3.36）。
+ * 无 root 本机步数仿真多执行器调度器（v3.37 全面重写，兼容旧 StepVibrator API）。
  *
- * 为什么这是「无 Xposed 真机」唯一可软件控制的步数输入：
- *   - Android 真机 SensorManager 只有读接口，普通 App 无法写入加速度/陀螺仪事件；
- *   - Shizuku / 无障碍 / 模拟位置都没有传感器注入权限；
- *   - 振动马达是普通 App 唯一能触发、且会被本机加速度计真实拾取的执行器。
+ * 真机 Android 的 SensorManager 只有读接口，普通 App 无法写入加速度/陀螺仪事件；
+ * Shizuku / 无障碍 / 模拟位置都没有传感器注入权限。本机可软件驱动、且会被硬件
+ * IMU 真实拾取的执行器有两类：
+ *   1) 振动马达（Vibrator，满幅 255，按步频脉冲）
+ *   2) 扬声器声学/低频激励（StepAcoustic，AudioTrack 合成 AM 调制低频，推动机身）
+ * 两者频段、安装位置、激励方向互补，叠加后能覆盖更多机型与握持姿态。
  *
- * 物理机理与判据对齐（wmuj/budao-lepao 逆向 z9.a.b / RunHelper.f43775o1）：
- *   - LRA 马达主频 150~200Hz，被 50~100Hz 加速度计采样后表现为混叠高频振荡；
- *   - 按步频节拍做「开 N% / 关 (1-N)%」的脉冲，SVM 包络就变成 ~3Hz 的周期峰谷；
- *   - 峰 ≥18、峰谷差 ≥4.3、相邻峰 ≥250ms、180 样本 MAD >5（判跑步）均可满足；
- *   - 手机握在手里或贴硬质桌面时，震动还会带出微小角速度抖动，陀螺仪不是恒 0。
+ * 自检 + 自适应闭环：
+ *   同时注册 TYPE_ACCELEROMETER 与 TYPE_GYROSCOPE，按乐跑 z9.a.b 判据
+ *   （先升后降 + 连续降≥2 或 峰值≥18；步距≥250ms；峰谷差≥动态阈值）
+ *   与 RunHelper.f43775o1（180 样本 MAD 判运动状态）统计真实检出步数，
+ *   每 3 秒写 /sdcard/Download/runpilot_vibe_diag.txt（保留最近 10 行）。
+ *   auto 模式下若检出不足，自动轮换/组合执行器通道、加大占空比、微调节拍，
+ *   直到 stepsPerMin 接近目标步频且 MAD 进入走/跑区间。
  *
- * 自检 + 自适应调参（v3.36）：
- *   同时注册 TYPE_ACCELEROMETER 与 TYPE_GYROSCOPE，
- *   按 z9.a.b 判据统计 svmMax / svmMin / mad180 / gyroMax / stepsPerMin，
- *   每 3 秒写 /sdcard/Download/runpilot_vibe_diag.txt（保留最近 8 行便于看调优轨迹）。
- *   若 verdict=WEAK 且 autoTune=true，自动加大占空比并延长单次震动时长重放；
- *   若检出的 stepsPerMin 明显低于目标步频，自动缩短间隔（不低于 280ms）。
- *   参数初值来自热更 step_profile.json，后续调参不用重装 APK。
- *
- * 风险如实：持续震动耗电、有体感、波形比真跑步规整；本通道定位为本机物理执行器方案。
+ * 参数全部来自热更 step_profile.json，调参不用重装 APK。
  */
 public final class StepVibrator {
 
     private static final String DIAG_FILE = "/sdcard/Download/runpilot_vibe_diag.txt";
-    private static final int DIAG_KEEP_LINES = 8;
+    private static final int DIAG_KEEP_LINES = 10;
 
     private static volatile boolean running = false;
     private static long currentIntervalMs = 324L;
     private static double duty = 0.45;
     private static int tuneRound = 0;
+    /** motor / both / acoustic */
+    private static String channel = "both";
+    private static boolean channelLocked = false;
+
     private static Vibrator vibrator;
     private static SensorManager sensorManager;
     private static SensorEventListener probe;
+    private static Context appCtx;
 
     // 自检窗口：约 3 秒 / 180 个样本，与 RunHelper.f43775o1 对齐
     private static final List<Double> SVM_WINDOW = new ArrayList<Double>();
@@ -70,7 +71,8 @@ public final class StepVibrator {
     public static boolean supported(Context ctx) {
         if (ctx == null) return false;
         Object s = ctx.getSystemService(Context.VIBRATOR_SERVICE);
-        return s instanceof Vibrator && ((Vibrator) s).hasVibrator();
+        boolean motor = s instanceof Vibrator && ((Vibrator) s).hasVibrator();
+        return motor || StepAcoustic.supported(ctx);
     }
 
     public static synchronized boolean start(Context ctx, double speed) {
@@ -79,24 +81,26 @@ public final class StepVibrator {
 
     public static synchronized boolean start(Context ctx, double speed, double dutyCycle) {
         if (ctx == null) return false;
+        appCtx = ctx.getApplicationContext();
         Object s = ctx.getSystemService(Context.VIBRATOR_SERVICE);
-        if (!(s instanceof Vibrator)) return false;
-        vibrator = (Vibrator) s;
-        if (!vibrator.hasVibrator()) {
-            appendDiag("unsupported: no vibrator");
-            return false;
-        }
+        vibrator = (s instanceof Vibrator && ((Vibrator) s).hasVibrator()) ? (Vibrator) s : null;
         stop();
         duty = clampDuty(dutyCycle);
         tuneRound = 0;
+        String prof = StepProfile.channel();
+        channelLocked = !"auto".equals(prof);
+        channel = "motor".equals(prof) ? "motor"
+                : "acoustic".equals(prof) ? "acoustic" : "both";
         currentIntervalMs = intervalFor(speed);
         play(currentIntervalMs);
         startProbe(ctx);
         running = true;
-        appendDiag("started cadence=" + fmt(60.0 * 1000.0 / currentIntervalMs)
-                + " spm interval=" + currentIntervalMs + "ms duty=" + fmt(duty)
+        appendDiag("started channel=" + channel + " cadence="
+                + fmt(60.0 * 1000.0 / currentIntervalMs) + " spm interval="
+                + currentIntervalMs + "ms duty=" + fmt(duty)
+                + " motor=" + (vibrator != null) + " acoustic=" + StepAcoustic.isRunning()
                 + " profile=" + StepProfile.describe());
-        return true;
+        return vibrator != null || StepAcoustic.isRunning();
     }
 
     public static synchronized void updateSpeed(double speed) {
@@ -107,10 +111,27 @@ public final class StepVibrator {
         play(currentIntervalMs);
     }
 
+    /** 热更参数落地后立即生效，无需停止/重新开始跑步。 */
+    public static synchronized void applyProfile() {
+        if (!running || appCtx == null) return;
+        String prof = StepProfile.channel();
+        channelLocked = !"auto".equals(prof);
+        if ("motor".equals(prof) || "acoustic".equals(prof)) {
+            channel = prof;
+        } else if (channelLocked) {
+            channel = "both";
+        }
+        duty = clampDuty(StepProfile.duty());
+        play(currentIntervalMs);
+        appendDiag("profile-reload channel=" + channel + " duty=" + fmt(duty)
+                + " profile=" + StepProfile.describe());
+    }
+
     public static synchronized void stop() {
         if (vibrator != null) {
             try { vibrator.cancel(); } catch (Throwable ignored) { }
         }
+        StepAcoustic.stop();
         if (probe != null && sensorManager != null) {
             try { sensorManager.unregisterListener(probe); } catch (Throwable ignored) { }
             probe = null;
@@ -123,6 +144,11 @@ public final class StepVibrator {
     }
 
     public static boolean isRunning() { return running; }
+
+    public static String state() {
+        return "channel=" + channel + " motor=" + (vibrator != null)
+                + " acoustic=" + StepAcoustic.isRunning();
+    }
 
     private static double clampDuty(double v) {
         return Math.max(0.30, Math.min(0.75, v));
@@ -137,24 +163,36 @@ public final class StepVibrator {
     }
 
     private static void play(long intervalMs) {
+        boolean useMotor = vibrator != null && !"acoustic".equals(channel);
+        boolean useAcoustic = !"motor".equals(channel);
         long onMs = Math.max(60L, Math.round(intervalMs * duty));
         long offMs = Math.max(120L, intervalMs - onMs);
-        long[] pattern = new long[]{0L, onMs, offMs};
-        if (Build.VERSION.SDK_INT >= 26) {
-            VibrationEffect effect;
-            // 有振幅控制时强制满幅，最大化加速度计拾取强度
-            if (Build.VERSION.SDK_INT >= 30 && vibrator.hasAmplitudeControl()) {
-                effect = VibrationEffect.createWaveform(pattern, new int[]{0, 255, 0}, 0);
+        if (useMotor) {
+            long[] pattern = new long[]{0L, onMs, offMs};
+            if (Build.VERSION.SDK_INT >= 26) {
+                VibrationEffect effect = (Build.VERSION.SDK_INT >= 30 && vibrator.hasAmplitudeControl())
+                        ? VibrationEffect.createWaveform(pattern, new int[]{0, 255, 0}, 0)
+                        : VibrationEffect.createWaveform(pattern, 0);
+                vibrator.vibrate(effect);
             } else {
-                effect = VibrationEffect.createWaveform(pattern, 0);
+                vibrator.vibrate(pattern, 0);
             }
-            vibrator.vibrate(effect);
+        } else if (vibrator != null) {
+            try { vibrator.cancel(); } catch (Throwable ignored) { }
+        }
+        if (useAcoustic) {
+            boolean ok = StepAcoustic.start(appCtx, intervalMs, duty,
+                    StepProfile.acousticGain(), StepProfile.carrierHz());
+            if (!ok) {
+                appendDiag("acoustic-unavailable: " + StepAcoustic.failReason());
+                if (useMotor) channel = "motor";
+            }
         } else {
-            vibrator.vibrate(pattern, 0);
+            StepAcoustic.stop();
         }
     }
 
-    /** 注册本机加速度 + 陀螺仪监听，实测震动产生的峰谷、MAD 与角速度。 */
+    /** 注册本机加速度 + 陀螺仪监听，实测物理执行器产生的峰谷、MAD 与角速度。 */
     private static void startProbe(Context ctx) {
         try {
             sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
@@ -244,11 +282,13 @@ public final class StepVibrator {
             for (double v : SVM_WINDOW) mad += Math.abs(v - mean);
             mad /= SVM_WINDOW.size();
             int spm = (int) Math.round(detSteps * 60000.0 / (now - diagStartMs));
-            boolean pass = peakOfWindow >= 18.0 && mad > 5.0;
-            String tune = autoTune(peakOfWindow, mad, spm);
-            appendDiag("probe svmMax=" + fmt(peakOfWindow)
-                    + " svmMin=" + fmt(valleyOfWindow)
-                    + " mad180=" + fmt(mad)
+            String motion = mad > 5.0 ? "RUN" : (mad > 2.0 ? "WALK" : "STILL");
+            // 与乐跑判据对齐：检出步数达目标 55% 且 MAD 进入走/跑区间即算达标
+            boolean pass = spm >= StepProfile.targetSpm() * 0.55 && mad > 2.0;
+            String tune = autoTune(spm, mad, pass);
+            appendDiag("probe channel=" + channel
+                    + " svmMax=" + fmt(peakOfWindow) + " svmMin=" + fmt(valleyOfWindow)
+                    + " mad180=" + fmt(mad) + " motion=" + motion
                     + " gyroMax=" + fmt(gyroMaxOfWindow * 57.2958) + "deg/s"
                     + " steps=" + detSteps + " stepsPerMin=" + spm
                     + " duty=" + fmt(duty) + " interval=" + currentIntervalMs + "ms"
@@ -259,27 +299,45 @@ public final class StepVibrator {
         }
     }
 
-    /** 自检不达标时自动加大占空比 / 微调节拍，返回本轮动作说明。 */
-    private static synchronized String autoTune(double peak, double mad, int spm) {
-        if (!StepProfile.autoTune() || !running || vibrator == null) return "";
-        if (peak < 18.0 || mad <= 5.0) {
-            if (duty >= 0.74) return "duty-MAX(握紧手机/贴硬桌面提高耦合)";
-            duty = clampDuty(duty + 0.08);
+    /**
+     * 自适应闭环：
+     *   auto 模式按 motor → both → acoustic → both(高占空比) 轮换，
+     *   找到达标组合后锁定，仅微调步频；
+     *   固定通道模式只调占空比与间隔。
+     */
+    private static synchronized String autoTune(int spm, double mad, boolean pass) {
+        if (!StepProfile.autoTune() || !running) return "";
+        if (pass) {
+            double target = StepProfile.targetSpm();
+            if (spm < target * 0.80 && tuneRound < 6) {
+                long next = Math.max(StepProfile.minIntervalMs(), currentIntervalMs - 16L);
+                if (next < currentIntervalMs) {
+                    currentIntervalMs = next;
+                    tuneRound++;
+                    play(currentIntervalMs);
+                    return "interval-" + currentIntervalMs + "ms";
+                }
+            }
+            return "";
+        }
+        if (!channelLocked) {
+            String next;
+            if ("motor".equals(channel)) next = "both";
+            else if ("both".equals(channel)) next = "acoustic";
+            else {
+                next = "both";
+                duty = clampDuty(duty + 0.08);
+            }
+            channel = next;
             tuneRound++;
             play(currentIntervalMs);
-            return "duty+" + fmt(duty) + " round=" + tuneRound;
+            return "switch=" + channel + " duty=" + fmt(duty) + " round=" + tuneRound;
         }
-        double target = StepProfile.targetSpm();
-        if (spm > 0 && spm < target * 0.80 && tuneRound < 5) {
-            long next = Math.max(StepProfile.minIntervalMs(), currentIntervalMs - 16L);
-            if (next < currentIntervalMs) {
-                currentIntervalMs = next;
-                tuneRound++;
-                play(currentIntervalMs);
-                return "interval-" + currentIntervalMs + "ms round=" + tuneRound;
-            }
-        }
-        return "";
+        if (duty >= 0.74) return "duty-MAX(握紧手机/贴硬桌面提高耦合)";
+        duty = clampDuty(duty + 0.08);
+        tuneRound++;
+        play(currentIntervalMs);
+        return "duty+" + fmt(duty) + " round=" + tuneRound;
     }
 
     private static void appendDiag(String text) {
