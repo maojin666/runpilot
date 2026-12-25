@@ -5,6 +5,20 @@
 
 ---
 
+## v3.39 · 进程内 smali 注入版乐跑（免 root / 免 Xposed / 免 Frida）
+
+**背景**：v3.35~v3.38 的马达/声学通道属于物理激励，不是进程内破解；用户要求走真正的软件注入路线。
+
+**方案**：以社区公开脱壳明文包 `guiheng123/budaolepao` 4.3.3（versionCode 233，已拆签名 SHA-1 校验与 KwProtectSDK 反注入）为基底，直接修改乐跑自身的计步类：
+
+- `z9/a.smali` 的 `onSensorChanged` 在 `TYPE_GYROSCOPE(4)` 与 `TYPE_ACCELEROMETER(1)` 分支入口插入 `StepInject.fillGyro / fillAccel`，在回调内改写 `SensorEvent.values`，不替换 listener、不 hook 系统 API、不加 Frida 运行特征。
+- 新增 `com.runpilot.inject.StepInject`（并入原 672B 的 `classes.dex`；`classes6.dex` 已有 65529 field，不可再增字段）：复用 `runpilot_active.json` 的 `running/speed/stepSim`，可选 `runpilot_step_cfg.json` 热更新波形；8 步变周期抖动、生理步幅钳制、同相陀螺仪、静止保护；写 `/sdcard/Download/runpilot_inject_diag.txt`（`state=INJECTED`）。
+- 完整计步链保持原生：`z9.a.h / b / c / d` → `z9.a$a.b()` → `z9.b.b()` → `z9.b.n()` → `RunHelper.b(I)V` 在 `M0()Z` 下 `l:I + 1`。
+- 波形仿真定型：`peak=30 / valley=22 / 3.08Hz / 50Hz` → 185 spm 100% 检出、MAD=9.0（判 RUN）、`maxJerk=2734 < 3000`（`z9.a.h` 抖动门限，60s 异常计数 0）、步距 299~349ms > `z9.a.s=250ms`；`step_cfg` 锁 `peak≤31`。
+- 构建脚本 `inject/patch_apk.py` 一键复现（baksmali → 补丁 → smali 汇编 → zipalign → apksigner v1/v2/v3）；成品 `inject/Lepao_4.3.3_injected.apk`（131,040,908 B，签名指纹 `59397b73…` 与 RunPilot 一致）。安装需先卸载官方版。
+
+---
+
 ## v3.38 · 代码优化 + 风控强化 + 步距去周期化
 
 **背景**：v3.37 的马达/声学执行器按固定 324ms 方波循环，恒定步距是典型机械周期特征；`StepAcoustic` 的 `MODE_STATIC` 缓冲固定 65536B 小于 6 步 PCM（约 171KB），存在写入截断/静音隐患；`StepVibrator.updateSpeed` 定义了却没有调用方，配速与步频脱节；`RunService` 异常销毁时执行器不会停机。

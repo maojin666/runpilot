@@ -21,3 +21,11 @@ signing/github_token.env.bak
 
 # 调试截屏（不入库）
 screen_*.png
+
+# 注入版构建中间产物与体积产物（不入库）
+inject/work/
+inject/tools/
+inject/classes/
+inject/dex/
+inject/smali_inject/
+inject/*.apk
