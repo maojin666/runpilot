@@ -163,9 +163,22 @@ adb shell pm grant com.runpilot.app android.permission.ACCESS_BACKGROUND_LOCATIO
 
 完整图文步骤见 App 内置「完整教程」页，覆盖各品牌无障碍、模拟位置、电池白名单入口。
 
+## v3.39 · 进程内 smali 注入版乐跑（免 root / 免 Xposed / 免 Frida）
+
+无 root 真机要真正改写乐跑步数，唯一软件路径是修改乐跑自身计步类并重新签名安装：
+
+- 基底：`guiheng123/budaolepao` 4.3.3（versionCode 233）脱壳明文包，已拆签名校验与 KwProtectSDK 反注入。
+- `inject/patches/z9_a.smali` 在 `z9/a.onSensorChanged` 的 `TYPE_GYROSCOPE(4)` / `TYPE_ACCELEROMETER(1)` 分支插入
+  `StepInject.fillGyro / fillAccel`，直接改写 `SensorEvent.values`，原计步链 `z9.a.h/b/c/d → z9.a$a.b → z9.b.b/n → RunHelper.b(I)` 完整保留。
+- `inject/src/com/runpilot/inject/StepInject.java` 读 `runpilot_active.json`（`running/speed/stepSim`）与可选
+  `runpilot_step_cfg.json` 热更新波形，写 `/sdcard/Download/runpilot_inject_diag.txt` 自检。
+- 复现：`python inject/patch_apk.py`（下载脱壳原包 → baksmali → 打补丁 → smali 汇编 → zipalign → apksigner v1/v2/v3）。
+  注意 `classes6.dex` 已有 65529 个 field，StepInject 必须并入原 672B 的 `classes.dex`。
+- 安装：先卸载官方乐跑（签名不同），装 `inject/Lepao_4.3.3_injected.apk` 并登录一次，RunPilot 照常点开始即可。
+
 ## 版本
 
-v3.33 · versionCode 52 · 2026-12-17
+v3.39 · 进程内注入版乐跑；RunPilot 本体 v3.38 · versionCode 57 · 2026-12-25
 
 **v3.15 更新（微信定位激活引导）**：
 - 激活自检新增「经典 Xposed Installer」检测（`de.robv.android.xposed.installer` 等），VMOS 内置框架不再被误报为「未安装」
